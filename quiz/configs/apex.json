@@ -1,0 +1,241 @@
+{
+  "brand": "apex",
+  "name": "Apex AI",
+  "theme": {
+    "bg": "#101116",
+    "card": "#1a1c23",
+    "text": "#f2f3f7",
+    "muted": "#9aa0ae",
+    "accent": "#a88bff",
+    "accent2": "#ff3d8b",
+    "font": "'Inter', -apple-system, system-ui, sans-serif",
+    "headingFont": "'Space Grotesk', 'Inter', sans-serif",
+    "radius": "16px",
+    "googleFonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap"
+  },
+  "landing": {
+    "kicker": "APEX",
+    "headline": "Find out what AI could take off your plate.",
+    "promise": "Five questions. Sixty seconds. A straight answer on what to automate first and what it is worth.",
+    "cta": "Start the quiz"
+  },
+  "questions": [
+    {
+      "id": "pain",
+      "experiment": true,
+      "variants": [
+        {
+          "id": "a",
+          "active": true,
+          "text": "What eats most of your week right now?",
+          "type": "choice",
+          "options": [
+            {
+              "id": "support",
+              "label": "Answering the same customer questions",
+              "intent": 2
+            },
+            {
+              "id": "leads",
+              "label": "Chasing leads and follow-ups",
+              "intent": 3
+            },
+            {
+              "id": "admin",
+              "label": "Invoices, scheduling, data entry",
+              "intent": 2
+            },
+            {
+              "id": "all",
+              "label": "Honestly, all of it",
+              "intent": 3
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "active": true,
+          "text": "Pick the task you would fire yourself from tomorrow.",
+          "type": "choice",
+          "options": [
+            {
+              "id": "support",
+              "label": "Repeating answers to the same questions",
+              "intent": 2
+            },
+            {
+              "id": "leads",
+              "label": "Following up with every lead by hand",
+              "intent": 3
+            },
+            {
+              "id": "admin",
+              "label": "The invoice and scheduling grind",
+              "intent": 2
+            },
+            {
+              "id": "all",
+              "label": "All of the above, today",
+              "intent": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "current_fix",
+      "experiment": false,
+      "variants": [
+        {
+          "id": "a",
+          "active": true,
+          "text": "How is it getting handled today?",
+          "type": "choice",
+          "options": [
+            {
+              "id": "me",
+              "label": "Me, late at night",
+              "intent": 3
+            },
+            {
+              "id": "staff",
+              "label": "An employee does it by hand",
+              "intent": 2
+            },
+            {
+              "id": "software",
+              "label": "Software we barely use",
+              "intent": 2
+            },
+            {
+              "id": "tried_ai",
+              "label": "We tried AI once. It did not stick",
+              "intent": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "experiment": true,
+      "variants": [
+        {
+          "id": "a",
+          "active": true,
+          "text": "If it paid for itself, what monthly range feels right?",
+          "type": "choice",
+          "options": [
+            {
+              "id": "u500",
+              "label": "Under $500",
+              "intent": 0
+            },
+            {
+              "id": "m1500",
+              "label": "$500 to $1,500",
+              "intent": 1
+            },
+            {
+              "id": "m5000",
+              "label": "$1,500 to $5,000",
+              "intent": 3
+            },
+            {
+              "id": "math",
+              "label": "Not sure. Show me the math",
+              "intent": 2
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "active": true,
+          "text": "What is an hour of your time worth back?",
+          "type": "choice",
+          "options": [
+            {
+              "id": "u500",
+              "label": "We keep costs near zero",
+              "intent": 0
+            },
+            {
+              "id": "m1500",
+              "label": "Worth a few hundred a month",
+              "intent": 1
+            },
+            {
+              "id": "m5000",
+              "label": "Worth thousands if it actually works",
+              "intent": 3
+            },
+            {
+              "id": "math",
+              "label": "Depends. Prove the ROI",
+              "intent": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "timeline",
+      "experiment": false,
+      "variants": [
+        {
+          "id": "a",
+          "active": true,
+          "text": "When do you want this off your plate?",
+          "type": "choice",
+          "options": [
+            {
+              "id": "now",
+              "label": "This month",
+              "intent": 3
+            },
+            {
+              "id": "quarter",
+              "label": "Next quarter",
+              "intent": 2
+            },
+            {
+              "id": "browsing",
+              "label": "Just exploring",
+              "intent": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "email",
+      "experiment": false,
+      "variants": [
+        {
+          "id": "a",
+          "active": true,
+          "text": "Where should we send your free AI audit?",
+          "type": "email",
+          "placeholder": "you@business.com",
+          "button": "Get my audit"
+        }
+      ]
+    }
+  ],
+  "branch": {
+    "minIntent": 8,
+    "high": {
+      "title": "You are leaving real money on the table.",
+      "body": "Based on your answers, there are hours every week that automation takes back. Grab 15 minutes and we will map exactly which ones, no pitch, just the plan.",
+      "cta": "Book a 15-minute fit call",
+      "url": "https://calendly.com/apexaz"
+    },
+    "default": {
+      "title": "Your free AI audit is on the way.",
+      "body": "We will look at your answers and send a short, honest read on what is worth automating and what is not. No spam, no drip sequence.",
+      "cta": "See how Apex works",
+      "url": "https://cornishclaudebot-ux.github.io/apex-site/"
+    }
+  },
+  "endpoint": "https://social-command-center-lemon.vercel.app/api/public/quiz"
+}
