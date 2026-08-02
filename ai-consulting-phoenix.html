@@ -59,6 +59,8 @@
   .svc .item p{color:var(--muted);font-size:14.5px;margin-top:2px}
   .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
   .chip{background:var(--surface);border-radius:100px;padding:10px 18px;font-size:14px;font-weight:500;color:var(--ink)}
+  a.chip{text-decoration:none;transition:background .2s}
+  a.chip:hover{background:var(--surface-hi)}
   .faq details{border-bottom:1px solid var(--line);padding:18px 0}
   .faq summary{font-weight:500;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;color:var(--ink)}
   .faq summary::-webkit-details-marker{display:none}
@@ -153,9 +155,9 @@
       <h2>Areas we <span class="grad">serve</span></h2>
       <p class="sub">Apex is based in Phoenix and works with businesses across Maricopa County and the West Valley. We also work remotely with clients anywhere.</p>
       <div class="chips">
-        <span class="chip">Phoenix</span><span class="chip">Glendale</span><span class="chip">Peoria</span><span class="chip">Mesa</span>
-        <span class="chip">Scottsdale</span><span class="chip">Tempe</span><span class="chip">Chandler</span><span class="chip">Gilbert</span>
-        <span class="chip">Surprise</span><span class="chip">Goodyear</span><span class="chip">Avondale</span><span class="chip">Buckeye</span>
+        <span class="chip">Phoenix</span><a class="chip" href="ai-consulting-glendale.html">Glendale</a><a class="chip" href="ai-consulting-peoria.html">Peoria</a><a class="chip" href="ai-consulting-scottsdale.html">Scottsdale</a>
+        <a class="chip" href="ai-consulting-tempe.html">Tempe</a><a class="chip" href="ai-consulting-mesa.html">Mesa</a><a class="chip" href="ai-consulting-surprise.html">Surprise</a><span class="chip">Chandler</span>
+        <span class="chip">Gilbert</span><span class="chip">Goodyear</span><span class="chip">Avondale</span><span class="chip">Buckeye</span>
         <span class="chip">West Valley</span><span class="chip">Maricopa County</span>
       </div>
     </section>

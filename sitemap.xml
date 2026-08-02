@@ -2,17 +2,52 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://apexaz.ai/</loc>
-    <lastmod>2026-07-15</lastmod>
+    <lastmod>2026-08-02</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://apexaz.ai/ai-consulting-phoenix.html</loc>
-    <lastmod>2026-07-15</lastmod>
+    <lastmod>2026-08-02</lastmod>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-glendale.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-peoria.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-scottsdale.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-tempe.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-mesa.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/ai-consulting-surprise.html</loc>
+    <lastmod>2026-08-02</lastmod>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://apexaz.ai/audit.html</loc>
     <lastmod>2026-07-15</lastmod>
     <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://apexaz.ai/quiz/</loc>
+    <lastmod>2026-07-28</lastmod>
+    <priority>0.7</priority>
   </url>
 </urlset>

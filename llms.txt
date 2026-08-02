@@ -1,0 +1,18 @@
+# Apex
+
+> Apex (apexaz.ai) is an AI consulting, automation, and web design studio in Phoenix, Arizona, built for local and small businesses. It diagnoses where AI saves a business time or money, then builds the system: AI receptionists and voice agents, missed-call text-back, AI chatbots, CRM and follow-up automation, email and SMS marketing automation, review and reputation automation, reporting dashboards, and custom fast websites with local SEO.
+
+Apex serves Phoenix, Glendale, Peoria, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Surprise, Goodyear, Avondale, Buckeye, and the wider West Valley and Maricopa County, and works remotely with clients anywhere. Typical engagements start with a one-time build followed by a monthly partnership, typically $2,000 to $3,000 per month depending on scope. Clients own what Apex builds.
+
+## Pages
+
+- [Home](https://apexaz.ai/): services, live work examples, and pricing packages
+- [AI consulting in Phoenix](https://apexaz.ai/ai-consulting-phoenix.html): full service breakdown and FAQ
+- [Glendale](https://apexaz.ai/ai-consulting-glendale.html), [Peoria](https://apexaz.ai/ai-consulting-peoria.html), [Scottsdale](https://apexaz.ai/ai-consulting-scottsdale.html), [Tempe](https://apexaz.ai/ai-consulting-tempe.html), [Mesa](https://apexaz.ai/ai-consulting-mesa.html), [Surprise](https://apexaz.ai/ai-consulting-surprise.html): city service pages
+- [Free AI audit](https://apexaz.ai/audit.html): free automated audit of a business's online presence and lead handling
+- [Fit quiz](https://apexaz.ai/quiz/): 60-second qualifier
+
+## Contact
+
+- Phone: (480) 719-0052
+- Free AI audit: https://apexaz.ai/audit.html
