@@ -1,14 +1,14 @@
-# Apex site
+# Cortex site
 
-Single-file marketing site for the Apex AI agency. Everything lives in `index.html` (HTML + CSS + JS, Three.js loaded from CDN). No build step.
+Single-file marketing site for the Cortex AI agency. Everything lives in `index.html` (HTML + CSS + JS, Three.js loaded from CDN). No build step.
 
 ## Preview locally
-- Preview config `apex` on port 4325 (in `~/.claude/launch.json`), or:
+- Preview config `cortex` on port 4325 (in `~/.claude/launch.json`), or:
 - `python3 -m http.server 4325 --directory ~/apex-site` then open http://localhost:4325
 
 ## The 2 things to set before launch
 1. **Contact form target.** In `index.html`, find the `<script type="module">` near the bottom:
-   - `const APEX_EMAIL = 'hello@apex.studio'` → set your real email (used by the mailto fallback).
+   - `const CORTEX_EMAIL = 'hello@cortex.studio'` → set your real email (used by the mailto fallback).
    - `const WEB3FORMS_KEY = ''` → paste a free access key from https://web3forms.com to make the form submit in-page (otherwise it falls back to opening the visitor's email app, which still works).
 2. **Social share image.** Search `TODO: add og:image` in the `<head>` and add a 1200x630 screenshot URL once deployed (for nice link previews).
 

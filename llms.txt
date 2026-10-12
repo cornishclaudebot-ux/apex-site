@@ -1,8 +1,8 @@
-# Apex
+# Cortex
 
-> Apex (apexaz.ai) is an AI consulting, automation, and web design studio in Phoenix, Arizona, built for local and small businesses. It diagnoses where AI saves a business time or money, then builds the system: AI receptionists and voice agents, missed-call text-back, AI chatbots, CRM and follow-up automation, email and SMS marketing automation, review and reputation automation, reporting dashboards, and custom fast websites with local SEO.
+> Cortex (apexaz.ai) is an AI consulting, automation, and web design studio in Phoenix, Arizona, built for local and small businesses. It diagnoses where AI saves a business time or money, then builds the system: AI receptionists and voice agents, missed-call text-back, AI chatbots, CRM and follow-up automation, email and SMS marketing automation, review and reputation automation, reporting dashboards, and custom fast websites with local SEO.
 
-Apex serves Phoenix, Glendale, Peoria, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Surprise, Goodyear, Avondale, Buckeye, and the wider West Valley and Maricopa County, and works remotely with clients anywhere. Typical engagements start with a one-time build followed by a monthly partnership, typically $2,000 to $3,000 per month depending on scope. Clients own what Apex builds.
+Cortex serves Phoenix, Glendale, Peoria, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Surprise, Goodyear, Avondale, Buckeye, and the wider West Valley and Maricopa County, and works remotely with clients anywhere. Typical engagements start with a one-time build followed by a monthly partnership, typically $2,000 to $3,000 per month depending on scope. Clients own what Cortex builds.
 
 ## Pages
 

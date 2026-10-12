@@ -1,6 +1,6 @@
 {
   "brand": "apex",
-  "name": "Apex AI",
+  "name": "Cortex AI",
   "theme": {
     "bg": "#101116",
     "card": "#1a1c23",
@@ -14,7 +14,7 @@
     "googleFonts": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap"
   },
   "landing": {
-    "kicker": "APEX",
+    "kicker": "CORTEX",
     "headline": "Find out what AI could take off your plate.",
     "promise": "Five questions. Sixty seconds. A straight answer on what to automate first and what it is worth.",
     "cta": "Start the quiz"
@@ -233,7 +233,7 @@
     "default": {
       "title": "Your free AI audit is on the way.",
       "body": "We will look at your answers and send a short, honest read on what is worth automating and what is not. No spam, no drip sequence.",
-      "cta": "See how Apex works",
+      "cta": "See how Cortex works",
       "url": "https://cornishclaudebot-ux.github.io/apex-site/"
     }
   },

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Unsubscribe · Apex</title>
+<title>Unsubscribe · Cortex</title>
 <style>
   :root{ --bg:#06070b; --ink:#f2f4fa; --dim:#9aa0a6; --card:#0d0f16; --line:#1c2030; --ok:#34d399; }
   *{ box-sizing:border-box; margin:0; padding:0; }
@@ -31,7 +31,7 @@
 
     <form id="panel">
       <h1>Unsubscribe</h1>
-      <p id="who">Enter the email address you'd like removed from Apex emails.</p>
+      <p id="who">Enter the email address you'd like removed from Cortex emails.</p>
       <input type="email" id="email" name="email" placeholder="you@business.com" required>
       <button id="btn" type="submit">Unsubscribe</button>
       <p class="fine">You can also reply STOP to any email from us. Requests are honored within 24 hours.</p>
@@ -39,7 +39,7 @@
 
     <div class="done" id="done">
       <h1>You're unsubscribed</h1>
-      <p id="doneWho">You will not receive any more emails from Apex.</p>
+      <p id="doneWho">You will not receive any more emails from Cortex.</p>
       <p class="fine">Unsubscribed by mistake? Just email <b>audits@apexaz.ai</b>.</p>
     </div>
   </div>
@@ -54,7 +54,7 @@
   if (pre) {
     input.value = pre;
     input.style.display = "none";
-    who.innerHTML = "Remove <b></b> from all Apex emails?";
+    who.innerHTML = "Remove <b></b> from all Cortex emails?";
     who.querySelector("b").textContent = pre;
   }
 
@@ -74,7 +74,7 @@
         document.getElementById("panel").style.display = "none";
         var d = document.getElementById("done");
         d.style.display = "block";
-        document.getElementById("doneWho").innerHTML = "<b></b> will not receive any more emails from Apex.";
+        document.getElementById("doneWho").innerHTML = "<b></b> will not receive any more emails from Cortex.";
         document.getElementById("doneWho").querySelector("b").textContent = email;
       });
   });
