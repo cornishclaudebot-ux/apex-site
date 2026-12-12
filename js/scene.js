@@ -86,46 +86,165 @@ composer.addPass(new OutputPass());
 /* ---------- laptop ---------- */
 const laptop = new THREE.Group();
 scene.add(laptop);
-const alu = new THREE.MeshStandardMaterial({ color: 0x9ea3ad, metalness: 1, roughness: 0.38, envMapIntensity: 0.65 });
-const aluDark = new THREE.MeshStandardMaterial({ color: 0x2a2d34, metalness: 0.85, roughness: 0.45 });
-const black = new THREE.MeshPhysicalMaterial({ color: 0x050608, metalness: 0.2, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
-const keyMat = new THREE.MeshStandardMaterial({ color: 0x14161b, metalness: 0.15, roughness: 0.62 });
+const FONT = '"Google Sans Flex", "Google Sans", system-ui, sans-serif';
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+/* A MacBook-style unibody: thin silver aluminium, a black keyboard well with a full, lettered US layout,
+   a large glass trackpad, speaker grilles, a hinge bar and a thin lid with a notched display.
+   No logo or wordmark on the lid. */
+const alu = new THREE.MeshStandardMaterial({ color: 0xb4b8c0, metalness: 1, roughness: 0.32, envMapIntensity: 0.8 });
+const aluUnder = new THREE.MeshStandardMaterial({ color: 0x8a8e96, metalness: 1, roughness: 0.42, envMapIntensity: 0.6 });
+const black = new THREE.MeshPhysicalMaterial({ color: 0x040506, metalness: 0.2, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06 });
+const wellMat = new THREE.MeshStandardMaterial({ color: 0x07080a, metalness: 0.3, roughness: 0.7 });
+const hingeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c21, metalness: 0.8, roughness: 0.4 });
 
-const base = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.1, 2.2, 4, 0.045), alu);
-base.position.set(0, 0.05, 0);
+const BASE_W = 3.2, BASE_D = 2.24, BASE_H = 0.08, TOP = BASE_H;
+const base = new THREE.Mesh(new RoundedBoxGeometry(BASE_W, BASE_H, BASE_D, 6, 0.036), alu);
+base.position.set(0, BASE_H / 2, 0);
 laptop.add(base);
-const well = new THREE.Mesh(new RoundedBoxGeometry(2.98, 0.02, 1.16, 2, 0.008), aluDark);
-well.position.set(0, 0.097, -0.32);
-laptop.add(well);
-{ // keys
-  const cols = 14, rows = 6, kg = new RoundedBoxGeometry(0.172, 0.03, 0.155, 2, 0.02);
-  const keys = new THREE.InstancedMesh(kg, keyMat, cols * rows);
-  const m = new THREE.Matrix4();
-  let i = 0;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    m.makeTranslation(-1.339 + c * 0.206, 0.108, -0.82 + r * 0.1);
-    m.makeScale(1, 1, r === 0 ? 0.42 : 0.6).setPosition(-1.339 + c * 0.206, 0.108, r === 0 ? -0.84 : -0.78 + r * 0.098);
-    keys.setMatrixAt(i++, m);
-  }
-  laptop.add(keys);
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(1.16, 0.006, 0.66, 2, 0.003), new THREE.MeshPhysicalMaterial({ color: 0x8d929c, metalness: 0.9, roughness: 0.22, clearcoat: 0.6 }));
-  pad.position.set(0, 0.1, 0.6);
+const under = new THREE.Mesh(new RoundedBoxGeometry(BASE_W - 0.08, 0.03, BASE_D - 0.08, 4, 0.014), aluUnder);   // the tapered underside
+under.position.set(0, 0.006, 0);
+laptop.add(under);
+
+/* keyboard: one texture for every keycap (legend map plus a soft backlight map), planar-mapped onto merged caps */
+const KW = 2.72, KU = KW / 14.5, KGAP = 0.12, KD = 5.62 * KU, KZ0 = -BASE_D / 2 + 0.14;
+const KEY_ROWS = [
+  { h: 0.55, keys: [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 1]), ['touchid', 1]] },
+  { h: 1, keys: [['~|`', 1], ['!|1', 1], ['@|2', 1], ['#|3', 1], ['$|4', 1], ['%|5', 1], ['^|6', 1], ['&|7', 1], ['*|8', 1], ['(|9', 1], [')|0', 1], ['_|-', 1], ['+|=', 1], ['delete', 1.5]] },
+  { h: 1, keys: [['tab', 1.5], ...'QWERTYUIOP'.split('').map(c => [c, 1]), ['{|[', 1], ['}|]', 1], ['||\\', 1]] },
+  { h: 1, keys: [['caps lock', 1.8], ...'ASDFGHJKL'.split('').map(c => [c, 1]), [':|;', 1], ['"|\'', 1], ['return', 1.7]] },
+  { h: 1, keys: [['shift', 2.3], ...'ZXCVBNM'.split('').map(c => [c, 1]), ['<|,', 1], ['>|.', 1], ['?|/', 1], ['shift ', 2.2]] },
+  { h: 1, keys: [['fn', 1], ['control', 1], ['option', 1], ['command', 1.25], ['space', 5], ['command ', 1.25], ['option ', 1], ['arrows', 3]] },
+];
+const KEYS = [];   // {label, x0, z0, w, d} in key units, origin top-left of the keyboard
+{
+  let z = 0;
+  KEY_ROWS.forEach(row => {
+    let x = 0;
+    row.keys.forEach(([label, w]) => {
+      if (label === 'arrows') {   // left and right are half height; up and down share the middle column
+        KEYS.push({ label: 'left', x0: x, z0: z + 0.5, w: 1, d: 0.5 });
+        KEYS.push({ label: 'up', x0: x + 1, z0: z, w: 1, d: 0.5 });
+        KEYS.push({ label: 'down', x0: x + 1, z0: z + 0.5, w: 1, d: 0.5 });
+        KEYS.push({ label: 'right', x0: x + 2, z0: z + 0.5, w: 1, d: 0.5 });
+      } else KEYS.push({ label, x0: x, z0: z, w, d: row.h });
+      x += w;
+    });
+    z += row.h + (row.h < 1 ? 0.07 : 0);
+  });
+}
+function drawKeyboard(c, glowOnly, s) {
+  const W = c.canvas.width, H = c.canvas.height;
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  const g = KGAP * s;
+  KEYS.forEach(k => {
+    const x = k.x0 * s + g / 2, y = k.z0 * s + g / 2, w = k.w * s - g, h = k.d * s - g;
+    if (!glowOnly) {
+      const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#1a1c22'); gr.addColorStop(1, '#101115');
+      c.fillStyle = gr; roundRect(c, x, y, w, h, s * 0.09); c.fill();
+    }
+    const ink = glowOnly ? '#ffffff' : '#c9ccd4';
+    c.fillStyle = ink; c.strokeStyle = ink; c.textBaseline = 'middle';
+    const L = k.label.trim(), big = s * 0.36, small = s * 0.17, pad = s * 0.12;
+    const word = (t, ax) => { c.font = `500 ${small}px ${FONT}`; c.textAlign = ax; c.fillText(t, ax === 'left' ? x + pad : ax === 'right' ? x + w - pad : x + w / 2, y + h - pad * 1.1); };
+    const tri = (cx, cy, r, ang) => { c.beginPath(); for (let i = 0; i < 3; i++) { const a = ang + i * TAU / 3; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.fill(); };
+    if (L === 'space') return;
+    if (L === 'touchid') {   // the sensor: a few fingerprint rings
+      c.lineWidth = s * 0.018; for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(x + w / 2, y + h / 2, r * s * 0.05, Math.PI * 0.15, Math.PI * 1.85); c.stroke(); }
+      return;
+    }
+    if (L.length === 1) { c.font = `450 ${big}px ${FONT}`; c.textAlign = 'center'; c.fillText(L, x + w / 2, y + h / 2 + s * 0.02); return; }
+    if (L.includes('|')) {
+      const [top, bot] = L.split('|');
+      c.font = `450 ${s * 0.25}px ${FONT}`; c.textAlign = 'center';
+      c.fillText(top, x + w / 2, y + h * 0.3); c.fillText(bot, x + w / 2, y + h * 0.7); return;
+    }
+    if (/^F\d+$/.test(L) || L === 'esc') { c.font = `500 ${s * 0.17}px ${FONT}`; c.textAlign = 'center'; c.fillText(L, x + w / 2, y + h / 2 + s * 0.01); return; }
+    if (L === 'left') return tri(x + w / 2, y + h / 2, s * 0.08, Math.PI);
+    if (L === 'right') return tri(x + w / 2, y + h / 2, s * 0.08, 0);
+    if (L === 'up') return tri(x + w / 2, y + h / 2, s * 0.08, -Math.PI / 2);
+    if (L === 'down') return tri(x + w / 2, y + h / 2, s * 0.08, Math.PI / 2);
+    const right = ['delete', 'return'].includes(L) || k.label.endsWith(' ');
+    word(L, right ? 'right' : 'left');
+  });
+}
+const KS = SMALL ? 132 : 200;   // texture pixels per key unit
+function keyTex(glowOnly) {
+  const c = document.createElement('canvas'); c.width = Math.round(14.5 * KS); c.height = Math.round(5.62 * KS);
+  const x = c.getContext('2d'); drawKeyboard(x, glowOnly, KS);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const keyMap = keyTex(false), keyGlow = keyTex(true);
+const keyMat = new THREE.MeshStandardMaterial({ map: keyMap, emissiveMap: keyGlow, emissive: 0xaecbff, emissiveIntensity: 0.55, metalness: 0.1, roughness: 0.55 });
+const keyboard = { mesh: null };
+{
+  const P = [], Nn = [], UV = [], I = [];
+  const KX0 = -KW / 2, capH = 0.02;
+  KEYS.forEach(k => {
+    const w = (k.w - KGAP) * KU, d = (k.d - KGAP) * KU;
+    const g = new RoundedBoxGeometry(w, capH, d, 2, Math.min(0.012, d * 0.2));
+    const cx = KX0 + (k.x0 + k.w / 2) * KU, cz = KZ0 + (k.z0 + k.d / 2) * KU;
+    const p = g.attributes.position, n = g.attributes.normal, off = P.length / 3;
+    for (let v = 0; v < p.count; v++) {
+      const X = p.getX(v) + cx, Y = p.getY(v) + TOP + 0.004 + capH / 2, Z = p.getZ(v) + cz;
+      P.push(X, Y, Z); Nn.push(n.getX(v), n.getY(v), n.getZ(v));
+      UV.push((X - KX0) / KW, 1 - (Z - KZ0) / KD);
+    }
+    const idx = g.index;
+    if (idx) for (let q = 0; q < idx.count; q++) I.push(idx.getX(q) + off);
+    else for (let q = 0; q < p.count; q++) I.push(q + off);
+    g.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  g.setIndex(I);
+  keyboard.mesh = new THREE.Mesh(g, keyMat);
+  laptop.add(keyboard.mesh);
+  // the black well the keys sit in
+  const well = new THREE.Mesh(new RoundedBoxGeometry(KW + 0.05, 0.004, KD + 0.05, 2, 0.002), wellMat);
+  well.position.set(0, TOP + 0.001, KZ0 + KD / 2);
+  laptop.add(well);
+  // speaker grilles either side: a fine dot pattern
+  const gc = document.createElement('canvas'); gc.width = 64; gc.height = 384; const gx = gc.getContext('2d');
+  gx.fillStyle = '#9da1a9'; gx.fillRect(0, 0, 64, 384); gx.fillStyle = '#0b0c0f';
+  for (let yy = 4; yy < 384; yy += 7) for (let xx = 4 + ((yy / 7) % 2) * 3.5; xx < 64; xx += 7) { gx.beginPath(); gx.arc(xx, yy, 1.6, 0, TAU); gx.fill(); }
+  const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+  const gm = new THREE.MeshStandardMaterial({ map: gt, metalness: 0.9, roughness: 0.45 });
+  [-1, 1].forEach(sd => {
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.13, KD), gm);
+    sp.rotation.x = -Math.PI / 2; sp.position.set(sd * (KW / 2 + 0.1), TOP + 0.0008, KZ0 + KD / 2);
+    laptop.add(sp);
+  });
+  // a large glass trackpad
+  const pad = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.004, 0.86, 3, 0.002), new THREE.MeshPhysicalMaterial({ color: 0x9fa3ab, metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 }));
+  pad.position.set(0, TOP + 0.0005, KZ0 + KD + 0.14 + 0.43);
   laptop.add(pad);
+  // hinge bar
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.64, 24), hingeMat);
+  hb.rotation.z = Math.PI / 2; hb.position.set(0, TOP + 0.005, -BASE_D / 2 + 0.03);
+  laptop.add(hb);
 }
 const hinge = new THREE.Group();
-hinge.position.set(0, 0.1, -1.08);
+hinge.position.set(0, TOP + 0.02, -BASE_D / 2 + 0.03);
 hinge.rotation.x = -THREE.MathUtils.degToRad(12);
 laptop.add(hinge);
-const LID_H = 2.1;
-const lid = new THREE.Mesh(new RoundedBoxGeometry(3.2, LID_H, 0.05, 4, 0.024), alu);
+const LID_H = 2.1, LID_T = 0.03;
+const lid = new THREE.Mesh(new RoundedBoxGeometry(3.2, LID_H, LID_T, 6, 0.013), alu);
 lid.position.set(0, LID_H / 2, 0);
 hinge.add(lid);
-const bezel = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.02), black);
-bezel.position.set(0, LID_H / 2, 0.0262);
+const bezelShape = new THREE.Shape();
+{ const w = 3.14, h = 2.05, r = 0.07, x = -w / 2, y = -h / 2;
+  bezelShape.moveTo(x + r, y); bezelShape.lineTo(x + w - r, y); bezelShape.quadraticCurveTo(x + w, y, x + w, y + r);
+  bezelShape.lineTo(x + w, y + h - r); bezelShape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  bezelShape.lineTo(x + r, y + h); bezelShape.quadraticCurveTo(x, y + h, x, y + h - r);
+  bezelShape.lineTo(x, y + r); bezelShape.quadraticCurveTo(x, y, x + r, y); }
+const bezel = new THREE.Mesh(new THREE.ShapeGeometry(bezelShape, 8), black);
+bezel.position.set(0, LID_H / 2, LID_T / 2 + 0.0008);
 hinge.add(bezel);
-
 /* screen texture: the forgetful chat */
-const SW = 1280, SH = 800;
+const SW = 1280, SH = 800, MENU = 30;
 const sc = document.createElement('canvas'); sc.width = SW; sc.height = SH;
 const sx = sc.getContext('2d');
 const screenTex = new THREE.CanvasTexture(sc);
@@ -137,19 +256,20 @@ const CHAT = [
   { who: 'you', t: 'We did this yesterday.' },
   { who: 'ai', t: 'I have no memory of yesterday.' },
 ];
-const FONT = '"Google Sans Flex", "Google Sans", system-ui, sans-serif';
-function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function drawScreen(c, shown, textOnly) {
   if (!textOnly) {
     const g = c.createLinearGradient(0, 0, 0, SH);
     g.addColorStop(0, '#0d0f18'); g.addColorStop(1, '#08090f');
     c.fillStyle = g; c.fillRect(0, 0, SW, SH);
-    c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(0, 0, SW, 62);
-    ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.beginPath(); c.arc(36 + i * 26, 31, 7.5, 0, TAU); c.fillStyle = col; c.fill(); });
-    c.font = `500 21px ${FONT}`; c.fillStyle = '#737889'; c.textAlign = 'center'; c.fillText('New chat', SW / 2, 38); c.textAlign = 'left';
+    c.fillStyle = '#121318'; c.fillRect(0, 0, SW, MENU);                                   // menu bar
+    c.fillStyle = '#000'; roundRect(c, SW / 2 - 92, -20, 184, MENU + 20, 14); c.fill();         // the notch
+    c.fillStyle = '#0e1626'; c.beginPath(); c.arc(SW / 2, MENU / 2 - 1, 4, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(0, MENU, SW, 56);
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.beginPath(); c.arc(36 + i * 26, MENU + 28, 7.5, 0, TAU); c.fillStyle = col; c.fill(); });
+    c.font = `500 21px ${FONT}`; c.fillStyle = '#737889'; c.textAlign = 'center'; c.fillText('New chat', SW / 2, MENU + 35); c.textAlign = 'left';
   } else { c.clearRect(0, 0, SW, SH); }
   c.font = `450 34px ${FONT}`;
-  let y = 116;
+  let y = 116 + MENU - 6;
   CHAT.forEach((m, i) => {
     const k = clamp(shown - i);
     if (k <= 0) return;
@@ -199,7 +319,7 @@ const screenMat = new THREE.ShaderMaterial({
 });
 const SCR_W = 2.92, SCR_H = 1.825;
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), screenMat);
-screen.position.set(0, LID_H / 2 + 0.03, 0.0272);
+screen.position.set(0, LID_H / 2 + 0.03, LID_T / 2 + 0.0016);
 screen.renderOrder = 2;
 hinge.add(screen);
 /* glass: a faint diagonal sheen on top of the screen */
@@ -209,7 +329,7 @@ const sheenCan = document.createElement('canvas'); sheenCan.width = 512; sheenCa
   c.fillStyle = g; c.fillRect(0, 0, 512, 320); }
 const sheenMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sheenCan), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false });
 const sheen = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.02), sheenMat);
-sheen.position.set(0, LID_H / 2, 0.029); sheen.renderOrder = 3;
+sheen.position.set(0, LID_H / 2, LID_T / 2 + 0.0024); sheen.renderOrder = 3;
 hinge.add(sheen);
 /* portal: punches the lid out behind the screen so, once the chat dissolves, you see through into the brain */
 const portal = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), new THREE.ShaderMaterial({
@@ -227,14 +347,20 @@ const keyLight = new THREE.DirectionalLight(0xffffff, 1.0); keyLight.position.se
 const rim = new THREE.PointLight(0x8a5cff, 16, 12, 1.8); rim.position.set(-3.4, 2.4, -2.2); scene.add(rim);
 const fill = new THREE.PointLight(0x36c8ff, 6, 10, 1.8); fill.position.set(3.6, 0.8, 1.4); scene.add(fill);
 
-/* light spill under the laptop from the screen (a surface, not decoration) */
-const floorCan = document.createElement('canvas'); floorCan.width = floorCan.height = 256;
-{ const c = floorCan.getContext('2d'); const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(70,100,220,.34)'); g.addColorStop(.45, 'rgba(70,45,150,.1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(floorCan), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.002, -0.3); scene.add(floor);
+/* floating: the laptop hovers; below it a soft contact shadow inside a faint pool of screen light */
+const HOVER = 0.42;
+laptop.position.y = HOVER;
+const shCan = document.createElement('canvas'); shCan.width = 256; shCan.height = 256;
+{ const c = shCan.getContext('2d'); const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(2,3,6,.95)'); g.addColorStop(0.35, 'rgba(8,9,18,.85)'); g.addColorStop(0.6, 'rgba(40,44,100,.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCan), transparent: true, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, -0.05, -0.1); shadow.scale.set(5.6, 4.4, 1); shadow.renderOrder = 1;
+scene.add(shadow);
 
 /* geometry facts, derived not hardcoded */
 laptop.updateMatrixWorld(true);
+const SCREEN_M = screen.matrixWorld.clone();   // the resting screen, for the words' start points
 const S = new THREE.Vector3(); screen.getWorldPosition(S);
 const N = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion())).normalize();
 glow.position.copy(S).addScaledVector(N, 0.9);
@@ -247,54 +373,98 @@ brainGroup.position.copy(B); brainGroup.scale.setScalar(1.7);
 brainGroup.rotation.y = -Math.PI / 2;        // profile view first: the shape everyone recognises
 scene.add(brainGroup);
 
+/* cortex shading: dark tissue, ambient occlusion deep in the sulci, a soft subsurface glow on the gyri,
+   and electrical impulses that run along the grooves and branch where they branch */
+const GLSL_NOISE = `
+  float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
 const shellMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: true,
   uniforms: { uTime: U.uTime, uOpacity: { value: 0 }, uWave: { value: 0 } },
   vertexShader: `
-    attribute float aFold; varying vec3 vN, vV, vL; varying float vF;
+    attribute float aFold, aDeep; varying vec3 vN, vV, vL; varying float vF, vD;
     void main(){
       vec4 mv = modelViewMatrix * vec4(position,1.);
-      vN = normalize(normalMatrix * normal); vV = -mv.xyz; vL = position; vF = aFold;
+      vN = normalize(normalMatrix * normal); vV = -mv.xyz; vL = position; vF = aFold; vD = aDeep;
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
-    uniform float uTime, uOpacity, uWave; varying vec3 vN, vV, vL; varying float vF;
+    uniform float uTime, uOpacity, uWave; varying vec3 vN, vV, vL; varying float vF, vD;
     ${GLSL_GRAD}
+    ${GLSL_NOISE}
     void main(){
       vec3 Nn = normalize(vN), V = normalize(vV);
       float ndv = clamp(dot(Nn, V), 0., 1.);
-      float fres = pow(1. - ndv, 2.6);
+      float fres = pow(1. - ndv, 2.2);
       vec3 g = grad(.5 - vL.z * .44 + vL.y * .1);
-      float sul = 1. - smoothstep(0., .26, vF);
-      float crown = smoothstep(.5, 1., vF);
-      float lam = clamp(dot(Nn, normalize(vec3(-.35, .8, .5))), 0., 1.);
-      float wave = pow(.5 + .5 * sin(vL.z * 5. + vL.y * 2.2 - uTime * 1.1), 10.);
-      vec3 col = vec3(.006, .007, .016) + g * (.02 + .12 * lam * lam * crown);
-      col += g * fres * .75;
-      col += g * sul * (.5 + 2.2 * wave + uWave);
-      gl_FragColor = vec4(col, uOpacity);
+      float ao = mix(.06, 1., smoothstep(.04, .7, vF));                 // deep grooves go dark
+      float crown = smoothstep(.45, .95, vF);
+      vec3 Ld = normalize(vec3(-.35, .75, .55));
+      float wrap = clamp((dot(Nn, Ld) + .45) / 1.45, 0., 1.);          // soft, tissue-like light
+      float spec = pow(clamp(dot(reflect(-Ld, Nn), V), 0., 1.), 24.) * crown;
+      vec3 col = g * (.03 + .22 * wrap * wrap) * ao;
+      col += g * fres * (.25 + .85 * crown) * ao;                        // subsurface rim on the ridges
+      col += vec3(.75, .8, 1.) * spec * .16;
+      // impulses: a moving field, kept only inside the grooves, so light runs along the folds and forks with them
+      float groove = (1. - smoothstep(.0, .2, vF)) * (1. - smoothstep(.15, .5, vD));
+      float n = vn(vL * 3.4 + vec3(.0, uTime * .25, -uTime * .6)) * .62 + vn(vL * 8.5 - vec3(uTime * .45, .0, .0)) * .38;
+      float spark = smoothstep(.6, .74, n) * groove;
+      col += g * spark * (2.2 + 3. * uWave) + vec3(1.) * spark * spark * .5;
+      float a = uOpacity * mix(.8, 1., smoothstep(.0, .6, fres + spark));   // a touch translucent face-on
+      gl_FragColor = vec4(col, a);
     }`,
 });
 const SURF = [];   // surface samples (local), used as landing spots for the chat's words
+const gyrus = (phi, sharp) => Math.pow(0.5 + 0.5 * Math.cos(phi), sharp);   // broad rounded crowns, narrow deep grooves
+/* hemisphere: an ellipsoid shaped into frontal, parietal, occipital and temporal lobes, folded by stripe fields
+   that follow the real anatomy: gyri parallel to the central sulcus above the lateral fissure, parallel to the
+   lateral fissure in the temporal lobe, front to back along the top midline, with short cross sulci that branch. */
 function buildHemi(side, ws, hs) {
   const g = new THREE.SphereGeometry(1, ws, hs);
   const P = g.attributes.position, fold = new Float32Array(P.count);
+  const deepA = new Float32Array(P.count);
+  const K = SMALL ? 32 : 38, sharp = SMALL ? 0.45 : 0.36;
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
     const lat = x * side;
     let px = x * (lat > 0 ? 0.6 : 0.41), py = y * (y > 0 ? 0.76 : 0.5), pz = z * (z > 0 ? 1.06 : 1.14);
     py -= 0.1 * Math.max(0, z) ** 2;                                         // forehead slopes down
     py += 0.05 * Math.max(0, -z) * Math.max(0, y);                            // crown sits back
+    py -= 0.06 * Math.max(0, -z - 0.6) * 2;                                   // occipital pole tucks down
     const tl = Math.exp(-(((py + 0.3) / 0.2) ** 2)) * Math.exp(-(((pz - 0.12) / 0.48) ** 2)) * Math.max(0, lat);
     px += side * tl * 0.13; py -= tl * 0.15;                                 // temporal lobe
-    const h = foldAt(px + side * 0.4, py, pz, 21);
-    const sy = py - (-0.08 - 0.3 * pz);                                       // lateral (Sylvian) fissure
-    const syl = Math.exp(-((sy / 0.045) ** 2)) * Math.max(0, lat) * sstep(0.62, 0.2, pz) * sstep(-0.62, -0.2, pz);
-    const r = 1 + 0.045 * (h - 0.75) - syl * 0.05;
+    const wx = px + side * 0.4;
+    const W1 = fbm3(wx * 2.2 + 7, py * 2.2, pz * 2.2) - 0.5, W2 = fbm3(wx * 4.6 + 3, py * 4.6 + 1, pz * 4.6) - 0.5;
+    const sylY = -0.08 - 0.3 * pz;                                            // lateral (Sylvian) fissure line
+    const above = sstep(-0.05, 0.05, py - sylY);
+    const zc = 0.16 - 0.24 * clamp((py - sylY) / 0.85);                       // central sulcus, slanting forward
+    const away = clamp(Math.abs(pz - zc) / 0.5);
+    const hA = gyrus(K * (pz - zc) + Math.PI + (W1 * 6.5 + W2 * 2.6) * (0.2 + 0.8 * Math.sqrt(away)), sharp);   // pre/postcentral and beyond
+    const hT = gyrus(K * 1.1 * (py - sylY) + Math.PI + W1 * 4.5 + W2 * 2, sharp);                    // temporal gyri
+    const mid = clamp(side * px + 0.41);                                      // 0 at the midline
+    const wM = sstep(0.42, 0.62, py) * sstep(0.05, 0.3, pz) * (1 - sstep(0.25, 0.45, mid));
+    const hM = gyrus(K * 1.1 * mid + W1 * 4 + W2 * 1.5 + Math.PI * 0.2, sharp);          // superior frontal gyri along the midline
+    // frontal gyri run front to back, the strip either side of the central sulcus runs top to bottom,
+    // parietal and occipital gyri meander
+    const hF = gyrus(K * 1.05 * (py - 0.15 * pz) + Math.PI * 0.5 + W1 * 6 + W2 * 2.4, sharp);
+    const hP = gyrus(K * 0.85 * (py * 0.7 - pz * 0.7) + W1 * 9 + W2 * 3.5, sharp);
+    const wC = 1 - sstep(0.17, 0.3, Math.abs(pz - zc));
+    const hUp = lerp(pz > zc ? hF : hP, hA, wC);
+    let h = lerp(lerp(hT, hUp, above), hM, wM);
+    const hX = gyrus(K * 0.9 * (py - sylY) + W1 * 5 + W2 * 3 + 1.3, sharp);           // short cross sulci, where they branch
+    const mask = sstep(0.5, 0.64, fbm3(wx * 5 + 11, py * 5, pz * 5)) * above;
+    h = Math.min(h, lerp(1, hX, mask));
+    const syl = Math.exp(-(((py - sylY) / 0.04) ** 2)) * Math.max(0, lat) * sstep(0.66, 0.25, pz) * sstep(-0.7, -0.25, pz);
+    const cen = Math.exp(-(((pz - zc) / 0.03) ** 2)) * above * sstep(-0.3, 0.1, py - sylY);
+    const deep = Math.max(syl, cen * 0.6);
+    const r = 1 + 0.04 * (h - 0.72) - deep * 0.06;
     P.setXYZ(i, side * 0.4 + px * r, py * r + 0.1, pz * r);
-    fold[i] = Math.min(h, 1 - syl * 0.45);
+    fold[i] = h * (1 - deep * 0.9); deepA[i] = deep;
   }
   g.setAttribute('aFold', new THREE.BufferAttribute(fold, 1));
+  g.setAttribute('aDeep', new THREE.BufferAttribute(deepA, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -305,17 +475,18 @@ function buildCerebellum(ws, hs) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
     let px = x * 0.6, py = y * 0.27, pz = z * 0.36;
     px *= 1 - 0.12 * Math.exp(-((x / 0.18) ** 2));
-    const h = Math.sqrt(Math.abs(Math.sin(py * 46 + fbm3(px * 3, py * 3, pz * 3) * 4)));
-    const r = 1 + 0.035 * (h - 0.7);
+    const h = Math.pow(Math.abs(Math.sin(py * 74 + fbm3(px * 3, py * 3, pz * 3) * 3 + px * px * 9)), 0.4);   // fine folia
+    const r = 1 + 0.028 * (h - 0.7);
     P.setXYZ(i, px * r, py * r - 0.34, pz * r - 0.7);
     fold[i] = h;
   }
   g.setAttribute('aFold', new THREE.BufferAttribute(fold, 1));
+  g.setAttribute('aDeep', new THREE.BufferAttribute(new Float32Array(P.count), 1));
   g.computeVertexNormals();
   return g;
 }
 {
-  const ws = SMALL ? 150 : 230, hs = SMALL ? 100 : 160;
+  const ws = SMALL ? 190 : 330, hs = SMALL ? 130 : 230;
   [-1, 1].forEach(side => {
     const g = buildHemi(side, ws, hs);
     const m = new THREE.Mesh(g, shellMat); m.renderOrder = 4; brainGroup.add(m);
@@ -326,8 +497,52 @@ function buildCerebellum(ws, hs) {
   const cb = new THREE.Mesh(buildCerebellum(SMALL ? 90 : 140, SMALL ? 60 : 90), shellMat); cb.renderOrder = 4; brainGroup.add(cb);
   const stemG = new THREE.CylinderGeometry(0.12, 0.085, 0.62, 24, 1, true);
   stemG.setAttribute('aFold', new THREE.BufferAttribute(new Float32Array(stemG.attributes.position.count).fill(0.75), 1));
+  stemG.setAttribute('aDeep', new THREE.BufferAttribute(new Float32Array(stemG.attributes.position.count), 1));
   const stem = new THREE.Mesh(stemG, shellMat); stem.position.set(0, -0.55, -0.3); stem.rotation.x = 0.32; stem.scale.set(1, 0.7, 1); stem.renderOrder = 4;
   brainGroup.add(stem);
+}
+/* inside: a faint web of neurons and dendrites, seen through the cortex, carrying their own impulses */
+const webMats = [];
+{
+  const r = rngFor(77), nodes = [], n = SMALL ? 170 : 340;
+  while (nodes.length < n) {
+    const side = r() < 0.5 ? -1 : 1, u = r() * 2 - 1, t = r() * TAU, rr = Math.cbrt(r()) * 0.82, s = Math.sqrt(1 - u * u);
+    nodes.push([side * 0.4 + s * Math.cos(t) * rr * 0.5, u * rr * 0.6 + 0.08, s * Math.sin(t) * rr * 1.0]);
+  }
+  const pos = [], tt = [], ph = [], col = [], c3 = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const d = nodes.map((q, j) => [(q[0] - nodes[i][0]) ** 2 + (q[1] - nodes[i][1]) ** 2 + (q[2] - nodes[i][2]) ** 2, j]).filter(e => e[1] !== i).sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < 3; k++) {
+      if (d[k][0] > 0.09 || d[k][1] < i) continue;
+      const a = nodes[i], b = nodes[d[k][1]], p0 = r();
+      const m = [(a[0] + b[0]) / 2 + (r() - 0.5) * 0.08, (a[1] + b[1]) / 2 + (r() - 0.5) * 0.08, (a[2] + b[2]) / 2 + (r() - 0.5) * 0.08];
+      for (let sgm = 0; sgm < 6; sgm++) for (const u of [sgm / 6, (sgm + 1) / 6]) {
+        const v = 1 - u; pos.push(v * v * a[0] + 2 * v * u * m[0] + u * u * b[0], v * v * a[1] + 2 * v * u * m[1] + u * u * b[1], v * v * a[2] + 2 * v * u * m[2] + u * u * b[2]);
+        tt.push(u); ph.push(p0); grad(0.5 - a[2] * 0.44, c3); col.push(...c3);
+      }
+    }
+  }
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  lg.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 1));
+  lg.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1));
+  lg.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  const lm = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: U.uTime, uOpacity: { value: 0 } },
+    vertexShader: `attribute float aT, aPh; attribute vec3 aColor; varying float vT, vPh; varying vec3 vC;
+      void main(){ vT = aT; vPh = aPh; vC = aColor; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `uniform float uTime, uOpacity; varying float vT, vPh; varying vec3 vC;
+      void main(){ float x = fract(uTime * (.35 + vPh * .3) + vPh * 7.);
+        float pulse = exp(-pow((vT - x) * 9., 2.)) * step(.5, fract(vPh * 13.1));
+        gl_FragColor = vec4(vC * (.5 + pulse * 3.), (.32 + pulse) * uOpacity); }`,
+  });
+  const web = new THREE.LineSegments(lg, lm); web.renderOrder = 3; web.frustumCulled = false; brainGroup.add(web);
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(nodes.flat(), 3));
+  const pm = new THREE.PointsMaterial({ color: new THREE.Color(0.55, 0.6, 1.4), size: 0.045, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const somas = new THREE.Points(pg, pm); somas.renderOrder = 3; brainGroup.add(somas);
+  webMats.push(lm, pm);
 }
 brainGroup.visible = false;
 
@@ -379,7 +594,7 @@ function chatPositions(samples, arr, colArr) {
   const v = new THREE.Vector3();
   samples.forEach((s, i) => {
     v.set((s[0] / SW - 0.5) * SCR_W, (0.5 - s[1] / SH) * SCR_H, 0.002);
-    screen.localToWorld(v);
+    v.applyMatrix4(SCREEN_M);
     arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z;
     const lin = c => Math.pow(c, 2.2) * 1.15;
     colArr[i * 3] = lin(s[2]); colArr[i * 3 + 1] = lin(s[3]); colArr[i * 3 + 2] = lin(s[4]);
@@ -653,8 +868,8 @@ function buildRails() {
   const tall = portrait();
   D_START = tall ? 7.6 : 5.4; R0 = tall ? 11.8 : 6.4; R1 = tall ? 10.8 : 5.8;
   laptopRail = keyedSpline([
-    { p: 0.0, pos: tall ? V(3.4, 2.7, 8.9) : V(3.55, 1.75, 5.5), look: onN(0).add(V(0, -0.5, 0)) },
-    { p: 0.07, pos: tall ? V(2.0, 2.3, 8.6) : V(2.2, 1.45, 5.0), look: onN(0).add(V(0, -0.3, 0)) },
+    { p: 0.0, pos: tall ? V(3.4, 2.7 + HOVER, 8.9) : V(3.55, 1.75 + HOVER, 5.5), look: onN(0).add(V(0, -0.5, 0)) },
+    { p: 0.07, pos: tall ? V(2.0, 2.3 + HOVER, 8.6) : V(2.2, 1.45 + HOVER, 5.0), look: onN(0).add(V(0, -0.3, 0)) },
     { p: DOLLY0, pos: onN(D_START), look: onN(0) },
     { p: DOLLY0 + 0.01, pos: onN(D_START - 0.1), look: onN(-1) },
   ]);
@@ -781,7 +996,15 @@ function render(t) {
   glow.intensity = 8 * sstep(0.2, 2.5, d) * (1 - dis * 0.6);
   laptop.visible = d > -0.6;
   portal.visible = dis > 0.001;
-  floor.visible = laptop.visible && dis < 0.4;
+  // a slow hover, driven by the loop clock and settled before the camera reaches the screen
+  const bob = 1 - sstep(0.09, 0.135, p), ph = t / (LOOP / 4) * TAU;
+  laptop.position.y = HOVER + 0.05 * Math.sin(ph) * bob;
+  laptop.rotation.z = 0.012 * Math.sin(ph * 0.75 + 1.1) * bob;
+  laptop.rotation.x = 0.01 * Math.sin(ph * 0.5 + 0.4) * bob;
+  shadow.visible = laptop.visible && dis < 0.4;
+  const lift = (laptop.position.y - HOVER) / 0.05;
+  shadow.scale.set(5.6 * (1 + 0.04 * lift), 4.4 * (1 + 0.04 * lift), 1);
+  shadow.material.opacity = (1 - 0.12 * lift) * (1 - sstep(0.15, 0.2, p));
   rim.intensity = 16 * sstep(0.0, 1.0, d); fill.intensity = 6 * sstep(0.0, 1.0, d);
 
   // the words fly to the brain and settle on it
@@ -798,6 +1021,7 @@ function render(t) {
   const bOp = sstep(0.18, 0.31, p) * inside;
   brainGroup.visible = bOp > 0.002 && p < 0.62;
   shellMat.uniforms.uOpacity.value = bOp;
+  webMats[0].uniforms.uOpacity.value = bOp; webMats[1].opacity = bOp * 0.8;
   shellMat.uniforms.uWave.value = 0.35 * sstep(0.27, 0.34, p) * (1 - sstep(0.34, 0.42, p));  // a flash as the memory lands
 
   // network: what lights up stays lit for the rest of the loop
@@ -855,4 +1079,10 @@ if (reduced) {
   render(STILL_T);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render(STILL_T));
 } else play();
-window.__cortex = { seek: (t, hold) => { frozen = !!hold; loopT = ((t % LOOP) + LOOP) % LOOP; render(loopT); }, get t() { return loopT; }, LOOP };
+// test hooks (used by the screenshot scripts): jump the loop clock, or look at the laptop from any point
+window.__cortex = {
+  seek: (t, hold) => { frozen = !!hold; loopT = ((t % LOOP) + LOOP) % LOOP; render(loopT); },
+  peek: (t, from, to) => { frozen = heroOn = false; render(t); camera.clearViewOffset(); camera.position.fromArray(from); camera.lookAt(new THREE.Vector3().fromArray(to));
+    composer.render(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(ui, camera); renderer.autoClear = true; },
+  get t() { return loopT; }, LOOP,
+};
