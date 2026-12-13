@@ -116,9 +116,11 @@ footer{margin-top:90px;border-top:1px solid var(--line);padding:50px clamp(20px,
 .static body{background:var(--bg)}
 .noscript-note{position:fixed;z-index:30;bottom:0;left:0;right:0;padding:10px;text-align:center;background:#12141b;font-size:14px}
 
-/* official Cortex logo (mark + spaced wordmark), white on dark */
-.brand img{width:auto;height:30px}
-.wordmark{font-family:'Montserrat',var(--font);font-weight:500;letter-spacing:.32em;font-size:15px;color:#fff;margin-right:-.32em}
+/* official Cortex logo: the C mark sits on the wordmark's line, same height as the capitals' optical centre */
+.brand{gap:10px}
+.brand img{width:auto;height:15px;display:block}
+.wordmark{font-family:'Montserrat',var(--font);font-weight:500;letter-spacing:.32em;font-size:15px;line-height:1;color:#fff;margin-right:-.32em}
 .brand .wordmark{font-size:14px}
-.foot-logo{display:block;height:46px;width:auto;margin-bottom:12px}
-.foot .tagline .wordmark{display:inline-block;font-size:16px;margin-bottom:14px}
+.foot-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.foot-brand img{height:19px;width:auto;display:block}
+.foot-brand .wordmark{font-size:18px}
