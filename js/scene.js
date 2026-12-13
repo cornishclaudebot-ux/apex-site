@@ -10,6 +10,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.min.js';
 
 const root = document.documentElement;
 const canvas = document.getElementById('stage');
@@ -70,8 +73,19 @@ const scene = new THREE.Scene();
 const ui = new THREE.Scene();                   // crisp labels, drawn after bloom
 const camera = new THREE.PerspectiveCamera(40, 1, 0.03, 120);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.38;
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;   // stand-in until the studio light loads
+scene.environmentIntensity = 0.5;
+/* the studio: a CC0 studio HDRI (Poly Haven, via @pmndrs/assets), used only for reflections on the laptop */
+const envReady = new Promise(res => {
+  new EXRLoader().load(new URL('./vendor/hdri/studio.exr', import.meta.url).href, tex => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pmrem.fromEquirectangular(tex).texture; tex.dispose();
+    scene.environmentIntensity = 1.0;
+    res();
+  }, undefined, () => res());
+  setTimeout(res, 4000);   // never hold the film for it
+});
+scene.environmentRotation.set(0, THREE.MathUtils.degToRad(-35), 0);
 
 const U = { uTime: { value: 0 }, uScale: { value: 600 } };
 
@@ -79,8 +93,19 @@ const U = { uTime: { value: 0 }, uScale: { value: 600 } };
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: SMALL ? 2 : 4 });
 const composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
+/* a gentle depth of field on the laptop shots only (desktop): the far corner and the floor soften, screen and keys stay sharp */
+const bokeh = SMALL ? null : new BokehPass(scene, camera, { focus: 7, aperture: 0, maxblur: 0.0012 });
+if (bokeh) composer.addPass(bokeh);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 0.62);
 composer.addPass(bloom);
+/* a very slight vignette, laptop stage only */
+const vignette = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmt; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 q = vUv - .5; gl_FragColor = vec4(c.rgb * (1. - uAmt * smoothstep(.12, .5, dot(q, q))), c.a); }`,
+});
+composer.addPass(vignette);
 composer.addPass(new OutputPass());
 
 /* ---------- laptop ---------- */
@@ -88,27 +113,139 @@ const laptop = new THREE.Group();
 scene.add(laptop);
 const FONT = '"Google Sans Flex", "Google Sans", system-ui, sans-serif';
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-/* A MacBook-style unibody: thin silver aluminium, a black keyboard well with a full, lettered US layout,
-   a large glass trackpad, speaker grilles, a hinge bar and a thin lid with a notched display.
-   No logo or wordmark on the lid. */
-const alu = new THREE.MeshStandardMaterial({ color: 0xb4b8c0, metalness: 1, roughness: 0.32, envMapIntensity: 0.8 });
-const aluUnder = new THREE.MeshStandardMaterial({ color: 0x8a8e96, metalness: 1, roughness: 0.42, envMapIntensity: 0.6 });
-const black = new THREE.MeshPhysicalMaterial({ color: 0x040506, metalness: 0.2, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06 });
-const wellMat = new THREE.MeshStandardMaterial({ color: 0x07080a, metalness: 0.3, roughness: 0.7 });
-const hingeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c21, metalness: 0.8, roughness: 0.4 });
+/* A MacBook Pro 14 style unibody, built to its proportions (1 unit is about 98 mm): a bead-blasted aluminium
+   base with a thumb scoop and polished, diamond-cut edges, a full-height lettered keyboard, a glass trackpad,
+   speaker grilles, side ports, feet, a dark hinge cover and a thin lid with a black glass front and a notched display.
+   No logo or wordmark anywhere. Everything is drawn here; the only image is the studio light (an HDRI). */
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+// a height canvas (red channel) to a tangent-space normal map
+function normalFromHeight(hc, strength, wrap) {
+  const w = hc.width, h = hc.height, src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const ox = out.getContext('2d'), img = ox.createImageData(w, h), d = img.data;
+  const H = (x, y) => {
+    if (wrap) { x = (x + w) % w; y = (y + h) % h; } else { x = x < 0 ? 0 : x >= w ? w - 1 : x; y = y < 0 ? 0 : y >= h ? h - 1 : y; }
+    return src[(y * w + x) * 4] / 255;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+    const l = Math.sqrt(dx * dx + dy * dy + 1), i = (y * w + x) * 4;
+    d[i] = (-dx / l * 0.5 + 0.5) * 255; d[i + 1] = (dy / l * 0.5 + 0.5) * 255; d[i + 2] = (0.5 / l + 0.5) * 255; d[i + 3] = 255;
+  }
+  ox.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out); t.anisotropy = ANISO;
+  if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function noiseCanvas(n, lo, hi, seed) {
+  const c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d'), img = x.createImageData(n, n), r = rngFor(seed);
+  for (let i = 0; i < img.data.length; i += 4) { const v = lo + r() * (hi - lo); img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  x.putImageData(img, 0, 0); return c;
+}
+/* bead blast: a fine random height (normal map) and a fine random roughness, tiled about every 10 mm */
+const NOISE = SMALL ? 128 : 256, BLAST_REP = 10;
+const blastN = normalFromHeight(noiseCanvas(NOISE, 90, 165, 77), 0.8, true);
+const blastR = new THREE.CanvasTexture(noiseCanvas(NOISE, 205, 255, 78)); blastR.wrapS = blastR.wrapT = THREE.RepeatWrapping; blastR.anisotropy = ANISO;
+[blastN, blastR].forEach(t => t.repeat.set(BLAST_REP, BLAST_REP));
+/* diamond cut: where the surface turns from a face into its edge chamfer, the metal is polished, so those
+   bands take a crisp highlight. Found from the object-space normal, so it needs no extra geometry. */
+function diamondCut(m, axis) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjN;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvObjN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjN;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        { vec3 on = normalize(vObjN); float a = abs(on.${axis}); float cut = smoothstep(.08, .32, a) * smoothstep(.04, .26, 1. - a);
+          roughnessFactor = mix(roughnessFactor, .07, cut); }`);
+  };
+  m.customProgramCacheKey = () => 'diamond-' + axis;
+  return m;
+}
+const aluParams = { color: 0xc4c7cd, metalness: 1, roughness: 0.36, roughnessMap: blastR, normalMap: blastN, normalScale: new THREE.Vector2(0.14, 0.14), envMapIntensity: 1 };
+const alu = diamondCut(new THREE.MeshPhysicalMaterial(aluParams), 'y');
+const aluLid = diamondCut(new THREE.MeshPhysicalMaterial(aluParams), 'z');
+const black = new THREE.MeshPhysicalMaterial({ color: 0x020203, metalness: 0, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.1 });   // black glass
+const wellMat = new THREE.MeshStandardMaterial({ color: 0x060709, metalness: 0.2, roughness: 0.75 });
+const hingeMat = new THREE.MeshPhysicalMaterial({ color: 0x15161a, metalness: 0.3, roughness: 0.45, clearcoat: 0.3 });
+const portMat = new THREE.MeshStandardMaterial({ color: 0x030304, metalness: 0.2, roughness: 0.7 });
+const footMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, metalness: 0, roughness: 0.85 });
 
-const BASE_W = 3.2, BASE_D = 2.24, BASE_H = 0.08, TOP = BASE_H;
-const base = new THREE.Mesh(new RoundedBoxGeometry(BASE_W, BASE_H, BASE_D, 6, 0.036), alu);
-base.position.set(0, BASE_H / 2, 0);
+/* smooth normals across bevels and rounded corners, keep the big flat faces flat (no shading drift across them) */
+function smoothBevel(g, axis) {
+  const p = g.attributes.position, n = g.attributes.normal, cnt = p.count, fn = new Float32Array(cnt * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ai = axis === 'y' ? 1 : 2;
+  for (let i = 0; i < cnt; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c);
+    const l = b.length() || 1; for (let k = 0; k < 3; k++) { fn[(i + k) * 3] = b.x / l; fn[(i + k) * 3 + 1] = b.y / l; fn[(i + k) * 3 + 2] = b.z / l; }
+  }
+  const groups = new Map();
+  for (let i = 0; i < cnt; i++) { const k = Math.round(p.getX(i) * 2e4) + ',' + Math.round(p.getY(i) * 2e4) + ',' + Math.round(p.getZ(i) * 2e4); let gr = groups.get(k); if (!gr) groups.set(k, gr = []); gr.push(i); }
+  const lim = Math.cos(THREE.MathUtils.degToRad(42));
+  for (const ids of groups.values()) for (const i of ids) {
+    const fx = fn[i * 3], fy = fn[i * 3 + 1], fz = fn[i * 3 + 2];
+    let sx = fx, sy = fy, sz = fz;
+    if (Math.abs(fn[i * 3 + ai]) < 0.999) {
+      sx = sy = sz = 0;
+      for (const j of ids) { if (fx * fn[j * 3] + fy * fn[j * 3 + 1] + fz * fn[j * 3 + 2] > lim) { sx += fn[j * 3]; sy += fn[j * 3 + 1]; sz += fn[j * 3 + 2]; } }
+    }
+    const l = Math.hypot(sx, sy, sz) || 1; n.setXYZ(i, sx / l, sy / l, sz / l);
+  }
+  n.needsUpdate = true; return g;
+}
+// a rounded rectangle centred on the origin; optional thumb scoop centred on the y = -d/2 edge
+function rrShape(w, d, r, notch) {
+  const s = new THREE.Shape(), x0 = -w / 2, y0 = -d / 2, x1 = w / 2, y1 = d / 2;
+  s.moveTo(x0 + r, y0);
+  if (notch) notchPath(s, notch, y0);
+  s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+function notchPath(s, [nw, nd], y0) {
+  s.lineTo(-nw / 2 - nd * 2, y0);
+  s.bezierCurveTo(-nw / 2 - nd * 0.6, y0, -nw / 2 - nd * 0.2, y0 + nd, -nw / 2 + nd * 1.2, y0 + nd);
+  s.lineTo(nw / 2 - nd * 1.2, y0 + nd);
+  s.bezierCurveTo(nw / 2 + nd * 0.2, y0 + nd, nw / 2 + nd * 0.6, y0, nw / 2 + nd * 2, y0);
+}
+function slab(shape, thick, bev, segs, axis) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: thick - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: 0, bevelSegments: segs, curveSegments: 20 });
+  g.translate(0, 0, bev);                       // z from 0 to thick
+  if (axis === 'y') g.rotateX(-Math.PI / 2);    // lay it flat: shape y becomes world -z, thickness becomes +y
+  return smoothBevel(g, axis);
+}
+
+const BASE_W = 3.2, BASE_D = 2.264, BASE_H = 0.1, TOP = BASE_H, CORNER = 0.1, BEV = 0.013;
+const SCOOP = [0.62, 0.05], SCOOP_CUT = 0.03;   // thumb scoop: width, depth into the deck, and how far it dips
+const base = new THREE.Mesh(slab(rrShape(BASE_W - 2 * BEV, BASE_D - 2 * BEV, CORNER - BEV, SCOOP), BASE_H, BEV, 4, 'y'), alu);
 laptop.add(base);
-const under = new THREE.Mesh(new RoundedBoxGeometry(BASE_W - 0.08, 0.03, BASE_D - 0.08, 4, 0.014), aluUnder);   // the tapered underside
-under.position.set(0, 0.006, 0);
-laptop.add(under);
+{ // the floor of the scoop: fills the cut up to just below the deck
+  const s = new THREE.Shape(), y0 = -BASE_D / 2, [nw, nd] = SCOOP;
+  s.moveTo(-nw / 2 - nd * 2 - 0.01, y0); notchPath(s, [nw, nd + 0.006], y0); s.lineTo(nw / 2 + nd * 2 + 0.01, y0); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: BASE_H - SCOOP_CUT, bevelEnabled: false, curveSegments: 16 });
+  g.rotateX(-Math.PI / 2);
+  laptop.add(new THREE.Mesh(g, alu));
+}
+// four tapered rubber feet underneath
+[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.022, 32), footMat);
+  f.position.set(sx * (BASE_W / 2 - 0.26), -0.011, sz * (BASE_D / 2 - 0.22)); laptop.add(f);
+});
+// side ports as dark recesses: left MagSafe, two USB-C, headphone; right SD, HDMI, USB-C (z runs back to front)
+[[-1, -0.78, 0.2, 0.028], [-1, -0.45, 0.095, 0.032], [-1, -0.24, 0.095, 0.032], [-1, 0.66, 0.038, 0.038],
+ [1, 0.6, 0.27, 0.02], [1, -0.05, 0.16, 0.044], [1, -0.4, 0.095, 0.032]].forEach(([sd, z, w, h]) => {
+  const g = new RoundedBoxGeometry(0.01, h, w, 3, Math.min(w, h) * 0.45);
+  const m = new THREE.Mesh(g, portMat);
+  m.position.set(sd * (BASE_W / 2 - 0.0035), BASE_H * 0.5, z); laptop.add(m);
+});
 
-/* keyboard: one texture for every keycap (legend map plus a soft backlight map), planar-mapped onto merged caps */
-const KW = 2.72, KU = KW / 14.5, KGAP = 0.12, KD = 5.62 * KU, KZ0 = -BASE_D / 2 + 0.14;
+/* keyboard: one texture for every keycap (legend map, soft backlight map and a dished normal map), planar-mapped
+   onto merged caps. Key pitch about 19 mm, function row full height, as on the 14-inch Pro. */
+const KU = 0.19, KW = 14.5 * KU, KROWS = 6, KD = KROWS * KU, KGAP = 0.17, KZ0 = -BASE_D / 2 + 0.115;
 const KEY_ROWS = [
-  { h: 0.55, keys: [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 1]), ['touchid', 1]] },
+  { h: 1, keys: [['esc', 1.5], ...Array.from({ length: 12 }, (_, i) => ['F' + (i + 1), 1]), ['touchid', 1]] },
   { h: 1, keys: [['~|`', 1], ['!|1', 1], ['@|2', 1], ['#|3', 1], ['$|4', 1], ['%|5', 1], ['^|6', 1], ['&|7', 1], ['*|8', 1], ['(|9', 1], [')|0', 1], ['_|-', 1], ['+|=', 1], ['delete', 1.5]] },
   { h: 1, keys: [['tab', 1.5], ...'QWERTYUIOP'.split('').map(c => [c, 1]), ['{|[', 1], ['}|]', 1], ['||\\', 1]] },
   { h: 1, keys: [['caps lock', 1.8], ...'ASDFGHJKL'.split('').map(c => [c, 1]), [':|;', 1], ['"|\'', 1], ['return', 1.7]] },
@@ -129,7 +266,7 @@ const KEYS = [];   // {label, x0, z0, w, d} in key units, origin top-left of the
       } else KEYS.push({ label, x0: x, z0: z, w, d: row.h });
       x += w;
     });
-    z += row.h + (row.h < 1 ? 0.07 : 0);
+    z += row.h;
   });
 }
 function drawKeyboard(c, glowOnly, s) {
@@ -139,11 +276,12 @@ function drawKeyboard(c, glowOnly, s) {
   KEYS.forEach(k => {
     const x = k.x0 * s + g / 2, y = k.z0 * s + g / 2, w = k.w * s - g, h = k.d * s - g;
     if (!glowOnly) {
-      const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#1a1c22'); gr.addColorStop(1, '#101115');
+      const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#0d0e10'); gr.addColorStop(1, '#08090b');
       c.fillStyle = gr; roundRect(c, x, y, w, h, s * 0.09); c.fill();
     }
-    const ink = glowOnly ? '#ffffff' : '#c9ccd4';
+    const ink = glowOnly ? '#ffffff' : '#b4b7be';   // laser-etched legends: a light grey, lit from below by the backlight
     c.fillStyle = ink; c.strokeStyle = ink; c.textBaseline = 'middle';
+    if (glowOnly) { c.shadowColor = 'rgba(170,200,255,.85)'; c.shadowBlur = s * 0.05; }
     const L = k.label.trim(), big = s * 0.36, small = s * 0.17, pad = s * 0.12;
     const word = (t, ax) => { c.font = `500 ${small}px ${FONT}`; c.textAlign = ax; c.fillText(t, ax === 'left' ? x + pad : ax === 'right' ? x + w - pad : x + w / 2, y + h - pad * 1.1); };
     const tri = (cx, cy, r, ang) => { c.beginPath(); for (let i = 0; i < 3; i++) { const a = ang + i * TAU / 3; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.fill(); };
@@ -169,13 +307,28 @@ function drawKeyboard(c, glowOnly, s) {
 }
 const KS = SMALL ? 132 : 200;   // texture pixels per key unit
 function keyTex(glowOnly) {
-  const c = document.createElement('canvas'); c.width = Math.round(14.5 * KS); c.height = Math.round(5.62 * KS);
+  const c = document.createElement('canvas'); c.width = Math.round(14.5 * KS); c.height = Math.round(KROWS * KS);
   const x = c.getContext('2d'); drawKeyboard(x, glowOnly, KS);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
 const keyMap = keyTex(false), keyGlow = keyTex(true);
-const keyMat = new THREE.MeshStandardMaterial({ map: keyMap, emissiveMap: keyGlow, emissive: 0xaecbff, emissiveIntensity: 0.55, metalness: 0.1, roughness: 0.55 });
+// dished caps: each cap top dips slightly toward its centre (a height map turned into normals)
+const keyDish = (() => {
+  const s = KS / 2, c = document.createElement('canvas'); c.width = Math.round(14.5 * s); c.height = Math.round(KROWS * s);
+  const x = c.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height);
+  const g = KGAP * s;
+  KEYS.forEach(k => {
+    const X = k.x0 * s + g / 2, Y = k.z0 * s + g / 2, w = k.w * s - g, h = k.d * s - g;
+    x.save(); roundRect(x, X, Y, w, h, s * 0.09); x.clip();
+    x.translate(X + w / 2, Y + h / 2); x.scale(w / 2, h / 2);
+    const gr = x.createRadialGradient(0, 0, 0, 0, 0, 1.3); gr.addColorStop(0, '#5a5a5a'); gr.addColorStop(0.7, '#7a7a7a'); gr.addColorStop(1, '#8a8a8a');
+    x.fillStyle = gr; x.fillRect(-1.2, -1.2, 2.4, 2.4); x.restore();
+  });
+  return normalFromHeight(c, 2.2, false);
+})();
+const keyMat = new THREE.MeshPhysicalMaterial({ map: keyMap, emissiveMap: keyGlow, emissive: 0xaecbff, emissiveIntensity: 0.6, metalness: 0, roughness: 0.62,
+  normalMap: keyDish, normalScale: new THREE.Vector2(0.6, 0.6), specularIntensity: 0.4, envMapIntensity: 0.16 });
 const keyboard = { mesh: null };
 {
   const P = [], Nn = [], UV = [], I = [];
@@ -206,45 +359,54 @@ const keyboard = { mesh: null };
   const well = new THREE.Mesh(new RoundedBoxGeometry(KW + 0.05, 0.004, KD + 0.05, 2, 0.002), wellMat);
   well.position.set(0, TOP + 0.001, KZ0 + KD / 2);
   laptop.add(well);
-  // speaker grilles either side: a fine dot pattern
-  const gc = document.createElement('canvas'); gc.width = 64; gc.height = 384; const gx = gc.getContext('2d');
-  gx.fillStyle = '#9da1a9'; gx.fillRect(0, 0, 64, 384); gx.fillStyle = '#0b0c0f';
-  for (let yy = 4; yy < 384; yy += 7) for (let xx = 4 + ((yy / 7) % 2) * 3.5; xx < 64; xx += 7) { gx.beginPath(); gx.arc(xx, yy, 1.6, 0, TAU); gx.fill(); }
-  const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
-  const gm = new THREE.MeshStandardMaterial({ map: gt, metalness: 0.9, roughness: 0.45 });
+  // speaker grilles either side: rows of fine holes (colour plus a normal map, so each hole has a lit rim)
+  const GW = 0.13, GPX = SMALL ? 64 : 96, GPY = Math.round(GPX * KD / GW);
+  const hc = document.createElement('canvas'); hc.width = GPX; hc.height = GPY; const hx = hc.getContext('2d');
+  const cc = document.createElement('canvas'); cc.width = GPX; cc.height = GPY; const cx = cc.getContext('2d');
+  hx.fillStyle = '#fff'; hx.fillRect(0, 0, GPX, GPY); cx.fillStyle = '#fff'; cx.fillRect(0, 0, GPX, GPY);
+  const pitch = GPX / 10, rad = pitch * 0.26;
+  for (let row = 0, yy = pitch * 0.6; yy < GPY - pitch * 0.4; yy += pitch * 0.866, row++) for (let xx = pitch * (0.6 + (row % 2) * 0.5); xx < GPX - pitch * 0.4; xx += pitch) {
+    hx.fillStyle = '#000'; hx.beginPath(); hx.arc(xx, yy, rad, 0, TAU); hx.fill();
+    cx.fillStyle = '#0a0a0c'; cx.beginPath(); cx.arc(xx, yy, rad * 0.8, 0, TAU); cx.fill();
+  }
+  const gt = new THREE.CanvasTexture(cc); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = ANISO;
+  const gm = new THREE.MeshStandardMaterial({ color: 0xc4c7cd, map: gt, normalMap: normalFromHeight(hc, 3, false), metalness: 1, roughness: 0.38,  });
   [-1, 1].forEach(sd => {
-    const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.13, KD), gm);
-    sp.rotation.x = -Math.PI / 2; sp.position.set(sd * (KW / 2 + 0.1), TOP + 0.0008, KZ0 + KD / 2);
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(GW, KD), gm);
+    sp.rotation.x = -Math.PI / 2; sp.position.set(sd * (KW / 2 + 0.115), TOP + 0.0006, KZ0 + KD / 2);
     laptop.add(sp);
   });
-  // a large glass trackpad
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.004, 0.86, 3, 0.002), new THREE.MeshPhysicalMaterial({ color: 0x9fa3ab, metalness: 0.6, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 }));
-  pad.position.set(0, TOP + 0.0005, KZ0 + KD + 0.14 + 0.43);
+  // a large glass trackpad with a hairline gap around it
+  const PW = 1.33, PD = 0.8, PZ = KZ0 + KD + 0.1 + PD / 2;
+  const gap = new THREE.Mesh(new THREE.PlaneGeometry(PW + 0.012, PD + 0.012), wellMat);
+  gap.rotation.x = -Math.PI / 2; gap.position.set(0, TOP + 0.0004, PZ); laptop.add(gap);
+  const pad = new THREE.Mesh(new RoundedBoxGeometry(PW, 0.004, PD, 3, 0.0019), new THREE.MeshPhysicalMaterial({ color: 0xb6b9bf, metalness: 0.5, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1 }));
+  pad.position.set(0, TOP - 0.0012, PZ);
   laptop.add(pad);
-  // hinge bar
-  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.64, 24), hingeMat);
-  hb.rotation.z = Math.PI / 2; hb.position.set(0, TOP + 0.005, -BASE_D / 2 + 0.03);
+  // the dark hinge cover along the back
+  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, BASE_W - 0.62, 32), hingeMat);
+  hb.rotation.z = Math.PI / 2; hb.position.set(0, TOP + 0.004, -BASE_D / 2 + 0.05);
   laptop.add(hb);
 }
 const hinge = new THREE.Group();
-hinge.position.set(0, TOP + 0.02, -BASE_D / 2 + 0.03);
+hinge.position.set(0, TOP + 0.03, -BASE_D / 2 + 0.05);
 hinge.rotation.x = -THREE.MathUtils.degToRad(12);
 laptop.add(hinge);
-const LID_H = 2.1, LID_T = 0.03;
-const lid = new THREE.Mesh(new RoundedBoxGeometry(3.2, LID_H, LID_T, 6, 0.013), alu);
+const LID_H = 2.25, LID_T = 0.062, LID_BEV = 0.012;
+const lidG = slab(rrShape(BASE_W - 2 * LID_BEV, LID_H - 2 * LID_BEV, CORNER - LID_BEV), LID_T, LID_BEV, 4, 'z');
+lidG.translate(0, 0, -LID_T / 2);
+const lid = new THREE.Mesh(lidG, aluLid);
 lid.position.set(0, LID_H / 2, 0);
 hinge.add(lid);
-const bezelShape = new THREE.Shape();
-{ const w = 3.14, h = 2.05, r = 0.07, x = -w / 2, y = -h / 2;
-  bezelShape.moveTo(x + r, y); bezelShape.lineTo(x + w - r, y); bezelShape.quadraticCurveTo(x + w, y, x + w, y + r);
-  bezelShape.lineTo(x + w, y + h - r); bezelShape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  bezelShape.lineTo(x + r, y + h); bezelShape.quadraticCurveTo(x, y + h, x, y + h - r);
-  bezelShape.lineTo(x, y + r); bezelShape.quadraticCurveTo(x, y, x + r, y); }
-const bezel = new THREE.Mesh(new THREE.ShapeGeometry(bezelShape, 8), black);
+function rrFlat(w, h, r) { return new THREE.ShapeGeometry(rrShape(w, h, r), 12); }
+// a thin black gasket, then the black glass front that runs almost to the edge
+const gasket = new THREE.Mesh(rrFlat(BASE_W - 0.03, LID_H - 0.03, CORNER - 0.016), new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.8 }));
+gasket.position.set(0, LID_H / 2, LID_T / 2 + 0.0004); hinge.add(gasket);
+const bezel = new THREE.Mesh(rrFlat(BASE_W - 0.05, LID_H - 0.05, CORNER - 0.026), black);
 bezel.position.set(0, LID_H / 2, LID_T / 2 + 0.0008);
 hinge.add(bezel);
 /* screen texture: the forgetful chat */
-const SW = 1280, SH = 800, MENU = 30;
+const SW = 1280, SH = 832, MENU = 30;   // the 14-inch panel's shape (about 1.54 to 1)
 const sc = document.createElement('canvas'); sc.width = SW; sc.height = SH;
 const sx = sc.getContext('2d');
 const screenTex = new THREE.CanvasTexture(sc);
@@ -309,7 +471,7 @@ const screenMat = new THREE.ShaderMaterial({
     void main(){
       vec4 c = texture2D(map, vUv);
       // an iris that opens from the centre: the screen becomes a doorway
-      float r = length((vUv - .5) * vec2(1.6, 1.)) + (n2(vUv * vec2(30., 19.)) - .5) * .05;
+      float r = length((vUv - .5) * vec2(1.54, 1.)) + (n2(vUv * vec2(30., 19.)) - .5) * .05;
       float R = uDissolve * 1.05;
       float keep = smoothstep(R, R + .012, r);
       float edge = exp(-pow((r - R) * 70., 2.)) * step(.001, uDissolve) * (1. - smoothstep(.75, 1., uDissolve));
@@ -317,20 +479,22 @@ const screenMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, max(keep, edge));
     }`,
 });
-const SCR_W = 2.92, SCR_H = 1.825;
+const SCR_W = 3.09, SCR_H = SCR_W * SH / SW;
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), screenMat);
-screen.position.set(0, LID_H / 2 + 0.03, LID_T / 2 + 0.0016);
+screen.position.set(0, LID_H - 0.045 - SCR_H / 2, LID_T / 2 + 0.0016);
 screen.renderOrder = 2;
 hinge.add(screen);
-/* glass: a faint diagonal sheen on top of the screen */
-const sheenCan = document.createElement('canvas'); sheenCan.width = 512; sheenCan.height = 320;
-{ const c = sheenCan.getContext('2d'); const g = c.createLinearGradient(0, 0, 512, 320);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.38, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(0.66, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = g; c.fillRect(0, 0, 512, 320); }
-const sheenMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sheenCan), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false });
-const sheen = new THREE.Mesh(new THREE.PlaneGeometry(3.12, 2.02), sheenMat);
-sheen.position.set(0, LID_H / 2, LID_T / 2 + 0.0024); sheen.renderOrder = 3;
-hinge.add(sheen);
+/* display glass: a black, glossy layer added on top of the chat, so the studio light reflects across it
+   (fresnel included) while the picture shows through */
+const GLASS = 0.1;
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.22, specularIntensity: 1, envMapIntensity: 1,
+  transparent: true, opacity: GLASS, blending: THREE.AdditiveBlending, depthWrite: false });
+// glass reflects the room, not the little lights around it (those made hot spots on the display)
+glassMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.); reflectedLight.directDiffuse = vec3(0.);'); };
+glassMat.customProgramCacheKey = () => 'display-glass';
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), glassMat);
+glass.position.copy(screen.position); glass.position.z += 0.0008; glass.renderOrder = 3;
+hinge.add(glass);
 /* portal: punches the lid out behind the screen so, once the chat dissolves, you see through into the brain */
 const portal = new THREE.Mesh(new THREE.PlaneGeometry(SCR_W, SCR_H), new THREE.ShaderMaterial({
   depthFunc: THREE.AlwaysDepth, depthWrite: true,
@@ -343,19 +507,30 @@ hinge.add(portal);
 
 const glow = new THREE.PointLight(0x6fa8ff, 0, 7, 1.6);
 laptop.add(glow);
-const keyLight = new THREE.DirectionalLight(0xffffff, 1.0); keyLight.position.set(3, 6, 4); scene.add(keyLight);
-const rim = new THREE.PointLight(0x8a5cff, 16, 12, 1.8); rim.position.set(-3.4, 2.4, -2.2); scene.add(rim);
-const fill = new THREE.PointLight(0x36c8ff, 6, 10, 1.8); fill.position.set(3.6, 0.8, 1.4); scene.add(fill);
+/* studio rig: the HDRI is the big soft key; a hard key from above right, a kicker from behind left that draws
+   crisp lines along the lid's top edge and the chamfers, and a faint brand-tinted rim and fill */
+const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.3); keyLight.position.set(3, 6, 5); scene.add(keyLight);
+const kicker = new THREE.DirectionalLight(0xe6edff, 2.6); kicker.position.set(-3, 3.2, -5); scene.add(kicker);
+const RIM_I = 5, FILL_I = 2;
+const rim = new THREE.PointLight(0x8a5cff, RIM_I, 12, 1.8); rim.position.set(-3.4, 2.4, -2.2); scene.add(rim);
+const fill = new THREE.PointLight(0x36c8ff, FILL_I, 10, 1.8); fill.position.set(3.6, 0.8, 1.4); scene.add(fill);
 
 /* floating: the laptop hovers; below it a soft contact shadow inside a faint pool of screen light */
 const HOVER = 0.42;
 laptop.position.y = HOVER;
-const shCan = document.createElement('canvas'); shCan.width = 256; shCan.height = 256;
-{ const c = shCan.getContext('2d'); const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, 'rgba(2,3,6,.95)'); g.addColorStop(0.35, 'rgba(8,9,18,.85)'); g.addColorStop(0.6, 'rgba(40,44,100,.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = g; c.fillRect(0, 0, 256, 256); }
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shCan), transparent: true, depthWrite: false }));
-shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, -0.05, -0.1); shadow.scale.set(5.6, 4.4, 1); shadow.renderOrder = 1;
+// contact shadow: the laptop's own rounded footprint, blurred, inside a faint pool of screen light
+const SHW = 5.0, SHD = 4.0;
+const shCan = document.createElement('canvas'); shCan.width = 512; shCan.height = 410;
+{ const c = shCan.getContext('2d'), W = 512, H = 410;
+  const g = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
+  g.addColorStop(0, 'rgba(40,44,100,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const fw = BASE_W / SHW * W, fd = BASE_D / SHD * H;
+  c.filter = 'blur(22px)'; c.fillStyle = 'rgba(0,0,0,.75)'; roundRect(c, (W - fw * 1.02) / 2, (H - fd * 1.02) / 2, fw * 1.02, fd * 1.02, 22); c.fill();
+  c.filter = 'blur(9px)'; c.fillStyle = 'rgba(0,0,0,.7)'; roundRect(c, (W - fw * 0.9) / 2, (H - fd * 0.88) / 2, fw * 0.9, fd * 0.88, 14); c.fill();
+  c.filter = 'none'; }
+const shTex = new THREE.CanvasTexture(shCan);
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.set(0, -0.05, 0); shadow.scale.set(SHW, SHD, 1); shadow.renderOrder = 1;
 scene.add(shadow);
 
 /* geometry facts, derived not hardcoded */
@@ -363,7 +538,9 @@ laptop.updateMatrixWorld(true);
 const SCREEN_M = screen.matrixWorld.clone();   // the resting screen, for the words' start points
 const S = new THREE.Vector3(); screen.getWorldPosition(S);
 const N = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion())).normalize();
-glow.position.copy(S).addScaledVector(N, 0.9);
+// the screen's light on the keys comes from the bottom edge of the panel, just behind the glass, so it lights
+// the keyboard without painting a hot spot on the display
+glow.position.copy(S).addScaledVector(N, -0.03).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion())), -1.12);
 
 /* ---------- brain ---------- */
 const BRAIN_D = 13;
@@ -860,16 +1037,21 @@ function keyedSpline(keys) {
 const DOLLY0 = 0.135, DOLLY1 = 0.3, ORB1 = 0.54;
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
 // phones are tall and narrow, so every stage stands further back there
+const DOLLY_FIX = new THREE.Vector3();
 let D_START, R0, R1, laptopRail, orbit, wideRail, O_END, diveDir;
 const NL = v => v.clone().applyMatrix4(net.matrixWorld);
 const ringCam = th => NL(V(Math.cos(th) * CAM_R, 3.3 + 0.5 * Math.sin(th * 1.5), Math.sin(th) * CAM_R));
 const ringLook = th => NL(V(Math.cos(th + LEAD) * RING * 0.55, -1.0, Math.sin(th + LEAD) * RING * 0.55));
+const FOV_D = 40, FOV_M = 50, FOV_LAP_D = 30, FOV_LAP_M = 38;
+const lensK = (a, b) => Math.tan(THREE.MathUtils.degToRad(a / 2)) / Math.tan(THREE.MathUtils.degToRad(b / 2));
 function buildRails() {
   const tall = portrait();
-  D_START = tall ? 7.6 : 5.4; R0 = tall ? 11.8 : 6.4; R1 = tall ? 10.8 : 5.8;
+  const K = tall ? lensK(FOV_M, FOV_LAP_M) : lensK(FOV_D, FOV_LAP_D);   // pull back to keep the framing with the longer lens
+  const back = (pos, look) => look.clone().add(pos.clone().sub(look).multiplyScalar(K));
+  D_START = (tall ? 7.6 : 5.4) * K; R0 = tall ? 11.8 : 6.4; R1 = tall ? 10.8 : 5.8;
   laptopRail = keyedSpline([
-    { p: 0.0, pos: tall ? V(3.4, 2.7 + HOVER, 8.9) : V(3.55, 1.75 + HOVER, 5.5), look: onN(0).add(V(0, -0.5, 0)) },
-    { p: 0.07, pos: tall ? V(2.0, 2.3 + HOVER, 8.6) : V(2.2, 1.45 + HOVER, 5.0), look: onN(0).add(V(0, -0.3, 0)) },
+    { p: 0.0, pos: back(tall ? V(3.4, 2.7 + HOVER, 8.9) : V(3.55, 1.75 + HOVER, 5.5), onN(0).add(V(0, -0.5, 0))), look: onN(0).add(V(0, -0.5, 0)) },
+    { p: 0.07, pos: back(tall ? V(2.0, 2.3 + HOVER, 8.6) : V(2.2, 1.45 + HOVER, 5.0), onN(0).add(V(0, -0.3, 0))), look: onN(0).add(V(0, -0.3, 0)) },
     { p: DOLLY0, pos: onN(D_START), look: onN(0) },
     { p: DOLLY0 + 0.01, pos: onN(D_START - 0.1), look: onN(-1) },
   ]);
@@ -877,6 +1059,7 @@ function buildRails() {
     const t = ease((p - DOLLY1) / (ORB1 - DOLLY1));
     return { deg: lerp(0, -62, t), r: lerp(R0, R1, t), h: lerp(0.2, tall ? 5.2 : 3.6, t) };
   };
+  DOLLY_FIX.copy(orbitPos(0, R0, 0.2)).sub(onN(-(BRAIN_D - R0)));
   // the dive leaves the orbit, passes through the brain's centre and comes out in the network
   const oEnd = orbit(ORB1);
   O_END = orbitPos(oEnd.deg, oEnd.r, oEnd.h);
@@ -905,7 +1088,8 @@ function rail(p) {
   if (p <= DOLLY0) { laptopRail(p, _p, _l); return; }
   if (p <= DOLLY1) {
     const t = (p - DOLLY0) / (DOLLY1 - DOLLY0), k = lerp(D_START, -(BRAIN_D - R0), ease(t));
-    _p.copy(onN(k)); _l.copy(B); return;
+    // once through the screen, ease off the tilted screen axis onto the orbit's start, so the two join without a jump
+    _p.copy(onN(k)).addScaledVector(DOLLY_FIX, sstep(0.55, 1, t)); _l.copy(B); return;
   }
   if (p <= ORB1) { const o = orbit(p); _p.copy(orbitPos(o.deg, o.r, o.h)); _l.copy(B); return; }
   wideRail(p, _p, _l);
@@ -960,9 +1144,8 @@ function resize() {
   composer.setPixelRatio(dpr); composer.setSize(w, h);
   if (SMALL) bloom.setSize(Math.round(w * dpr * 0.6), Math.round(h * dpr * 0.6));
   camera.aspect = w / h;
-  camera.fov = portrait() ? 50 : 40;
   camera.updateProjectionMatrix();
-  U.uScale.value = (h * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  if (bokeh) bokeh.uniforms.aspect.value = camera.aspect;
   if (portrait() !== wasPortrait) { wasPortrait = portrait(); buildRails(); }
 }
 let lastW = innerWidth;
@@ -970,21 +1153,27 @@ addEventListener('resize', () => { if (innerWidth !== lastW || Math.abs(innerHei
 resize();
 
 /* ---------- frame ---------- */
-let loopT = 0, lastShown = -1, frozen = false;   // frozen: test hook only
+let loopT = 0, lastShown = -1, frozen = false;
+const dbg = {};   // frozen: test hook only
 const _v = new THREE.Vector3();
 
 function render(t) {
   const p = pAt(t);
+  const w = innerWidth, h = innerHeight;
 
   // the chat retypes at the start of every loop
-  const shown = reduced ? 99 : Math.min(4, Math.max(0, (t - 0.7) * 0.8));
+  // quantised to about one step per letter, so the 1280x800 screen texture is redrawn and uploaded only when it changes
+  const shown = reduced ? 99 : Math.min(4, Math.max(0, Math.floor((t - 0.7) * 0.8 * 36) / 36));
   if (shown !== lastShown) { drawScreen(sx, shown); lastShown = shown; }
 
   rail(p);
   camera.position.copy(_p);
   camera.lookAt(_l);
+  // a longer lens on the laptop (product-shot compression), easing back to the wide lens as the camera goes in
+  const lens = sstep(DOLLY0, 0.2, p);
+  camera.fov = lerp(portrait() ? FOV_LAP_M : FOV_LAP_D, portrait() ? FOV_M : FOV_D, lens);
+  U.uScale.value = (h * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
 
-  const w = innerWidth, h = innerHeight;
   if (!portrait()) camera.setViewOffset(w, h, -w * frameAt(FRAME_D, p), 0, w, h);
   else camera.setViewOffset(w, h, 0, h * frameAt(FRAME_M, p), w, h);
 
@@ -992,7 +1181,7 @@ function render(t) {
   const d = _p.clone().sub(S).dot(N);
   const dis = sstep(0.155, 0.222, p);
   screenMat.uniforms.uDissolve.value = dis;
-  sheenMat.opacity = 0.05 * (1 - dis);
+  glassMat.opacity = GLASS * (1 - dis);
   glow.intensity = 8 * sstep(0.2, 2.5, d) * (1 - dis * 0.6);
   laptop.visible = d > -0.6;
   portal.visible = dis > 0.001;
@@ -1003,9 +1192,9 @@ function render(t) {
   laptop.rotation.x = 0.01 * Math.sin(ph * 0.5 + 0.4) * bob;
   shadow.visible = laptop.visible && dis < 0.4;
   const lift = (laptop.position.y - HOVER) / 0.05;
-  shadow.scale.set(5.6 * (1 + 0.04 * lift), 4.4 * (1 + 0.04 * lift), 1);
+  shadow.scale.set(SHW * (1 + 0.04 * lift), SHD * (1 + 0.04 * lift), 1);
   shadow.material.opacity = (1 - 0.12 * lift) * (1 - sstep(0.15, 0.2, p));
-  rim.intensity = 16 * sstep(0.0, 1.0, d); fill.intensity = 6 * sstep(0.0, 1.0, d);
+  rim.intensity = RIM_I * sstep(0.0, 1.0, d); fill.intensity = FILL_I * sstep(0.0, 1.0, d);
 
   // the words fly to the brain and settle on it
   brainGroup.rotation.y = -Math.PI / 2 + (p - 0.3) * 0.5;
@@ -1044,14 +1233,27 @@ function render(t) {
     s.material.color.setScalar(0.6 + 0.4 * lit);
   });
 
+  // depth of field and vignette: laptop stage only, faded to nothing before the camera moves in
+  const lapOnly = 1 - sstep(0.115, DOLLY0, p);
+  if (bokeh) {
+    bokeh.enabled = lapOnly > 0;
+    bokeh.uniforms.aperture.value = 0.0006 * lapOnly;
+    bokeh.uniforms.focus.value = camera.position.distanceTo(_v.set(0, TOP + HOVER, -0.35));
+  }
+  vignette.uniforms.uAmt.value = 0.22 * (1 - lens);
+
   // bloom follows the story: gentle on the hardware, fuller on the light
-  bloom.strength = lerp(0.22, 0.7, sstep(0.14, 0.3, p)) - 0.15 * sstep(0.6, 0.68, p);
+  bloom.strength = lerp(0, 0.7, sstep(0.135, 0.3, p)) - 0.15 * sstep(0.6, 0.68, p);
+  // no bloom on the hardware (a product shot has no halo); the light blooms
   bloom.threshold = lerp(0.92, 0.6, sstep(0.14, 0.3, p));
 
   // seamless loop: fade up from black, fade back to black, then everything resets with t
   canvas.style.opacity = reduced ? '1' : (sstep(0, FADE_IN, t) * (1 - sstep(LOOP - FADE_OUT, LOOP, t))).toFixed(3);
 
   if (!reduced) paintCaptions(t);
+  if (frozen) { dbg.p = p; dbg.cam = camera.position.toArray(); dbg.look = _l.toArray(); dbg.fov = camera.fov; dbg.off = camera.view ? [camera.view.offsetX, camera.view.offsetY] : [0, 0];
+  dbg.dis = dis; dbg.morph = morph.visible ? morphMat.uniforms.uOpacity.value : 0; dbg.bOp = brainGroup.visible ? bOp : 0; dbg.nOp = net.visible ? nOp : 0;
+  dbg.bloom = [bloom.strength, bloom.threshold]; dbg.laptop = laptop.visible; dbg.d = d; }   // test hook only, never on the playing film
   composer.render();
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(ui, camera); renderer.autoClear = true;
 }
@@ -1061,13 +1263,15 @@ const hero = document.getElementById('hero');
 let tabOn = !document.hidden, heroOn = true, playing = false, last = 0;
 function tick(now) {
   if (!(tabOn && heroOn)) { playing = false; return; }
-  const dt = frozen ? 0 : Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
+  // a slow frame slows the film for a moment instead of letting the timeline jump ahead
+  const dt = frozen ? 0 : Math.min(1 / 15, Math.max(0, (now - last) / 1000)); last = now;
   loopT = (loopT + dt) % LOOP;
   U.uTime.value += dt;
   render(loopT);
   requestAnimationFrame(tick);
 }
-function play() { if (playing || reduced || !(tabOn && heroOn)) return; playing = true; last = performance.now(); requestAnimationFrame(tick); }
+let warmed = false;
+function play() { if (playing || reduced || !warmed || !(tabOn && heroOn)) return; playing = true; last = performance.now(); requestAnimationFrame(tick); }
 document.addEventListener('visibilitychange', () => { tabOn = !document.hidden; play(); });
 if (hero && 'IntersectionObserver' in window) new IntersectionObserver(es => { heroOn = es[0].isIntersecting; play(); }, { threshold: 0 }).observe(hero);
 
@@ -1078,11 +1282,24 @@ if (reduced) {
   root.classList.add('still');
   render(STILL_T);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render(STILL_T));
-} else play();
-// test hooks (used by the screenshot scripts): jump the loop clock, or look at the laptop from any point
+} else warm().then(() => { warmed = true; play(); });
+
+/* pre-warm: compile every program and upload every buffer and texture at load, so the first frame of the
+   brain, the flying words and the network costs nothing extra (on a real device that first frame used to freeze) */
+async function warm() {
+  const objs = [laptop, brainGroup, morph, net, ...labels], was = objs.map(o => o.visible);
+  objs.forEach(o => { o.visible = true; });
+  const par = renderer.extensions.has('KHR_parallel_shader_compile');   // compile in the background where the driver can
+  try { await Promise.all([envReady, par ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera), par ? renderer.compileAsync(ui, camera) : renderer.compile(ui, camera)]); } catch (e) { /* older drivers: the warm renders below still compile */ }
+  objs.forEach((o, i) => { o.visible = was[i]; });
+  scene.traverse(o => { const m = o.material; if (!m) return; [].concat(m).forEach(mm => { for (const k in mm) { const v = mm[k]; if (v && v.isTexture) renderer.initTexture(v); } }); });
+  // one hidden frame of each stage (the canvas is still transparent: the fade-in has not started)
+  [10.6, 14, 24, 0].forEach(t => render(t));
+  canvas.style.opacity = '0';
+}// test hooks (used by the screenshot scripts): jump the loop clock, or look at the laptop from any point
 window.__cortex = {
   seek: (t, hold) => { frozen = !!hold; loopT = ((t % LOOP) + LOOP) % LOOP; render(loopT); },
-  peek: (t, from, to) => { frozen = heroOn = false; render(t); camera.clearViewOffset(); camera.position.fromArray(from); camera.lookAt(new THREE.Vector3().fromArray(to));
+  peek: (t, from, to) => { frozen = heroOn = false; render(t); if (bokeh) bokeh.enabled = false; camera.clearViewOffset(); camera.position.fromArray(from); camera.lookAt(new THREE.Vector3().fromArray(to));
     composer.render(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(ui, camera); renderer.autoClear = true; },
-  get t() { return loopT; }, LOOP,
+  get t() { return loopT; }, LOOP, dbg,
 };
