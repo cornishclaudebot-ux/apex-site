@@ -115,3 +115,10 @@ footer{margin-top:90px;border-top:1px solid var(--line);padding:50px clamp(20px,
 .static #stage{display:none}
 .static body{background:var(--bg)}
 .noscript-note{position:fixed;z-index:30;bottom:0;left:0;right:0;padding:10px;text-align:center;background:#12141b;font-size:14px}
+
+/* official Cortex logo (mark + spaced wordmark), white on dark */
+.brand img{width:auto;height:30px}
+.wordmark{font-family:'Montserrat',var(--font);font-weight:500;letter-spacing:.32em;font-size:15px;color:#fff;margin-right:-.32em}
+.brand .wordmark{font-size:14px}
+.foot-logo{display:block;height:46px;width:auto;margin-bottom:12px}
+.foot .tagline .wordmark{display:inline-block;font-size:16px;margin-bottom:14px}
