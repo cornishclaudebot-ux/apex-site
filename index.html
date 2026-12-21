@@ -34,7 +34,7 @@
 </head>
 <body>
 <div id="stage" aria-hidden="true">
-  <video id="film" muted loop playsinline preload="auto" poster="assets/video/cortex-hero-poster.jpg" disablepictureinpicture>
+  <video id="film" muted playsinline preload="auto" poster="assets/video/cortex-hero-poster.jpg" disablepictureinpicture>
     <source src="assets/video/cortex-hero-720.mp4" type="video/mp4" media="(max-width: 760px)" />
     <source src="assets/video/cortex-hero-1080.mp4" type="video/mp4" />
   </video>
@@ -52,7 +52,7 @@
 </header>
 
 <main id="top">
-  <!-- The hero plays a short looping film behind the copy: the laptop, the AI models, "I have no memory of this", through the screen, the brain learning, the C, the logo. -->
+  <!-- The hero plays a short film once behind the copy: the laptop, the AI models, "I have no memory of this", through the screen, the brain learning, the C, then it holds on the CORTEX logo. -->
   <section id="hero" class="hero" aria-label="Cortex gives your AI a memory">
     <div class="hero-copy">
       <h1>Your AI forgets your business <span class="grad">every time you close the tab.</span></h1>
@@ -177,15 +177,15 @@
     
 </script>
 <script>
-  /* hero film: autoplay muted, one caption at a time synced to the film, paused when off screen or the tab is hidden */
+  /* hero film: autoplays once, muted, and holds on its last frame (the CORTEX logo). One caption at a time synced to the film; paused when off screen or the tab is hidden */
   (function(){
     var root = document.documentElement, v = document.getElementById('film'), hero = document.getElementById('hero');
     var caps = [].slice.call(document.querySelectorAll('.cap'));
-    /* [in start, in full, out start, out gone] in film seconds (27.4 s loop); the last leaves before the logo */
+    /* [in start, in full, out start, out gone] in film seconds (26.5 s, plays once); the last leaves before the logo */
     var T = [[7.4, 8.0, 10.6, 11.2], [13.6, 14.2, 16.8, 17.4], [17.6, 18.2, 20.4, 21.0], [21.2, 21.8, 23.4, 24.0]];
     if (root.classList.contains('still') || !v) return;
     var sm = function(a, b, x){ x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-    var heroOn = true, tabOn = !document.hidden, raf = 0;
+    var heroOn = true, tabOn = !document.hidden, raf = 0, done = false;
     function frame(){
       var t = v.currentTime;
       caps.forEach(function(el, i){
@@ -195,9 +195,11 @@
       raf = requestAnimationFrame(frame);
     }
     function sync(){
+      if (done) return;
       if (heroOn && tabOn){ var p = v.play(); if (p && p.catch) p.catch(function(){ root.classList.add('still'); }); if (!raf) raf = requestAnimationFrame(frame); }
       else { v.pause(); cancelAnimationFrame(raf); raf = 0; }
     }
+    v.addEventListener('ended', function(){ done = true; v.pause(); cancelAnimationFrame(raf); raf = 0; caps.forEach(function(el){ el.style.opacity = 0; el.style.visibility = 'hidden'; }); });
     v.addEventListener('playing', function(){ root.classList.add('ready'); });
     document.addEventListener('visibilitychange', function(){ tabOn = !document.hidden; sync(); });
     if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ heroOn = es[0].isIntersecting; sync(); }, { threshold: 0 }).observe(hero);
