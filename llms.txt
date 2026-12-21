@@ -1,18 +1,18 @@
 # Cortex
 
-> Cortex (apexaz.ai) sets up Claude for local and small businesses in Phoenix, Arizona so the AI remembers the business: services, prices, hours, voice, and the questions customers ask most. Owners stop re-explaining their business every time they open a chat. Cortex also builds the systems that run on that memory: AI receptionists and voice agents, missed-call text-back, chatbots, CRM and follow-up automation, review automation, and custom fast websites with local SEO.
+> Cortex (cortexmemory.net) sets up Claude for local and small businesses in Phoenix, Arizona so the AI remembers the business: services, prices, hours, voice, and the questions customers ask most. Owners stop re-explaining their business every time they open a chat. Cortex also builds the systems that run on that memory: AI receptionists and voice agents, missed-call text-back, chatbots, CRM and follow-up automation, review automation, and custom fast websites with local SEO.
 
 Cortex serves Phoenix, Glendale, Peoria, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Surprise, Goodyear, Avondale, Buckeye, and the wider West Valley and Maricopa County, and works remotely with clients anywhere. Typical engagements start with a one-time build followed by a monthly partnership, typically $2,000 to $3,000 per month depending on scope. Clients own what Cortex builds.
 
 ## Pages
 
-- [Home](https://apexaz.ai/): how a business memory works, live work examples, and contact
-- [AI consulting in Phoenix](https://apexaz.ai/ai-consulting-phoenix.html): full service breakdown and FAQ
-- [Glendale](https://apexaz.ai/ai-consulting-glendale.html), [Peoria](https://apexaz.ai/ai-consulting-peoria.html), [Scottsdale](https://apexaz.ai/ai-consulting-scottsdale.html), [Tempe](https://apexaz.ai/ai-consulting-tempe.html), [Mesa](https://apexaz.ai/ai-consulting-mesa.html), [Surprise](https://apexaz.ai/ai-consulting-surprise.html): city service pages
-- [Free AI audit](https://apexaz.ai/audit.html): free automated audit of a business's online presence and lead handling
-- [Fit quiz](https://apexaz.ai/quiz/): 60-second qualifier
+- [Home](https://cortexmemory.net/): how a business memory works, live work examples, and contact
+- [AI consulting in Phoenix](https://cortexmemory.net/ai-consulting-phoenix.html): full service breakdown and FAQ
+- [Glendale](https://cortexmemory.net/ai-consulting-glendale.html), [Peoria](https://cortexmemory.net/ai-consulting-peoria.html), [Scottsdale](https://cortexmemory.net/ai-consulting-scottsdale.html), [Tempe](https://cortexmemory.net/ai-consulting-tempe.html), [Mesa](https://cortexmemory.net/ai-consulting-mesa.html), [Surprise](https://cortexmemory.net/ai-consulting-surprise.html): city service pages
+- [Free AI audit](https://cortexmemory.net/audit.html): free automated audit of a business's online presence and lead handling
+- [Fit quiz](https://cortexmemory.net/quiz/): 60-second qualifier
 
 ## Contact
 
 - Phone: (517) 759-2607
-- Free AI audit: https://apexaz.ai/audit.html
+- Free AI audit: https://cortexmemory.net/audit.html

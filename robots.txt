@@ -31,4 +31,4 @@ Allow: /
 User-agent: Amazonbot
 Allow: /
 
-Sitemap: https://apexaz.ai/sitemap.xml
+Sitemap: https://cortexmemory.net/sitemap.xml
