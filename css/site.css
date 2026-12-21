@@ -14,7 +14,8 @@ body{background:transparent;color:var(--ink);font-family:var(--font);font-weight
 a{color:inherit}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-#stage{position:fixed;inset:0;z-index:0;background:var(--bg);overflow:hidden}
+/* the film lives inside the hero, so it scrolls up with the headline as one piece */
+#stage{position:absolute;inset:0;z-index:-2;background:var(--bg);overflow:hidden;pointer-events:none}
 /* the film sits right of the headline on wide screens, edges feathered into the page so it has no frame */
 #film,#still{position:absolute;top:50%;right:0;width:min(70vw,calc(100vh * 16 / 9));aspect-ratio:16/9;height:auto;transform:translateY(-50%);object-fit:cover;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 90%,transparent),linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent);-webkit-mask-composite:source-in;

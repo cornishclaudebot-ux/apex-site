@@ -33,14 +33,6 @@
 <noscript><style>.captions{position:static!important;height:auto!important}.cap{position:static!important;opacity:1!important;visibility:visible!important}.js .reveal{opacity:1!important;transform:none!important}</style></noscript>
 </head>
 <body>
-<div id="stage" aria-hidden="true">
-  <video id="film" muted playsinline preload="auto" poster="assets/video/cortex-hero-poster.jpg" disablepictureinpicture>
-    <source src="assets/video/cortex-hero-720.mp4" type="video/mp4" media="(max-width: 760px)" />
-    <source src="assets/video/cortex-hero-1080.mp4" type="video/mp4" />
-  </video>
-  <img id="still" src="assets/video/cortex-hero-still.jpg" alt="" />
-</div>
-
 <header class="nav">
   <a class="brand" href="#top" aria-label="Cortex home"><img src="assets/cortex-mark.svg?v=2" alt="" width="20" height="16" /><span class="wordmark">CORTEX</span></a>
   <nav class="links" aria-label="Main">
@@ -54,6 +46,13 @@
 <main id="top">
   <!-- The hero plays a short film once behind the copy: the laptop, the AI models, "I have no memory of this", through the screen, the brain learning, the C, then it holds on the CORTEX logo. -->
   <section id="hero" class="hero" aria-label="Cortex gives your AI a memory">
+    <div id="stage" aria-hidden="true">
+      <video id="film" muted playsinline preload="auto" poster="assets/video/cortex-hero-poster.jpg" disablepictureinpicture>
+        <source src="assets/video/cortex-hero-720.mp4" type="video/mp4" media="(max-width: 760px)" />
+        <source src="assets/video/cortex-hero-1080.mp4" type="video/mp4" />
+      </video>
+      <img id="still" src="assets/video/cortex-hero-still.jpg" alt="" />
+    </div>
     <div class="hero-copy">
       <h1>Your AI forgets your business <span class="grad">every time you close the tab.</span></h1>
       <p class="sub">We fix that. Cortex gives it a memory.</p>
