@@ -134,3 +134,19 @@ footer{margin-top:90px;border-top:1px solid var(--line);padding:50px clamp(20px,
 .foot-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 .foot-brand img{height:19px;width:auto;display:block}
 .foot-brand .wordmark{font-size:18px}
+
+/* past work: one row of columns, a picture of each site on top */
+.wrap.wide{max-width:1440px}
+.work-cols{grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+.work-cols .card{padding:0;overflow:hidden;gap:0}
+.work-cols .shot{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top;background:var(--surface-hi);border-bottom:1px solid var(--line);transition:transform .4s ease-out}
+.work-cols .card:hover .shot{transform:scale(1.03)}
+.work-cols .body{display:flex;flex-direction:column;gap:10px;padding:22px 22px 24px;flex:1}
+.work-cols .tag{letter-spacing:.06em;white-space:nowrap}
+.work-cols h3{font-size:1.25rem}
+.work-cols p{font-size:.95rem}
+@media(max-width:1100px){
+  /* narrower screens: the same columns, side by side, swiped sideways */
+  .work-cols{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(300px,78vw);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px;margin-inline:calc(-1 * clamp(20px,4vw,40px));padding-inline:clamp(20px,4vw,40px);scroll-padding-inline:clamp(20px,4vw,40px)}
+  .work-cols .card{scroll-snap-align:start}
+}
