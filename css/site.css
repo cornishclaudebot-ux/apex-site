@@ -14,7 +14,17 @@ body{background:transparent;color:var(--ink);font-family:var(--font);font-weight
 a{color:inherit}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:var(--bg)}
+#stage{position:fixed;inset:0;z-index:0;background:var(--bg);overflow:hidden}
+/* the film sits right of the headline on wide screens, edges feathered into the page so it has no frame */
+#film,#still{position:absolute;top:50%;right:0;width:min(70vw,calc(100vh * 16 / 9));aspect-ratio:16/9;height:auto;transform:translateY(-50%);object-fit:cover;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 90%,transparent),linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent,#000 24%,#000 90%,transparent),linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent);mask-composite:intersect}
+#still{display:none}
+.still #film{display:none}.still #still{display:block}
+@media(max-width:760px){
+  /* phones: the film fills the lower part of the screen under the headline */
+  #film,#still{top:auto;bottom:10svh;right:50%;width:122vw;transform:translateX(50%)}
+}
 
 /* nav */
 .nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(18px,3.4vw,44px);
@@ -112,7 +122,6 @@ footer{margin-top:90px;border-top:1px solid var(--line);padding:50px clamp(20px,
 @media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none;transition:none}}
 
 /* no WebGL: a plain, readable page */
-.static #stage{display:none}
 .static body{background:var(--bg)}
 .noscript-note{position:fixed;z-index:30;bottom:0;left:0;right:0;padding:10px;text-align:center;background:#12141b;font-size:14px}
 
