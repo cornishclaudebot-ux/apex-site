@@ -115,6 +115,8 @@ footer{margin-top:90px;border-top:1px solid var(--line);padding:50px clamp(20px,
 .foot h4{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:12px;font-weight:400}
 .foot a{display:block;color:var(--muted);text-decoration:none;padding:3px 0;font-size:.98rem}
 .foot a:hover{color:var(--ink)}
+.foot>*{min-width:0}
+.foot a{overflow-wrap:anywhere}
 .base{max-width:var(--maxw);margin:36px auto 0;color:var(--faint);font-size:.88rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 
 /* reveal on scroll for the content below the journey */

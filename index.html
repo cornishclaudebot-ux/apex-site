@@ -19,12 +19,12 @@
 <meta name="twitter:description" content="Tested skills and your own know-how, loaded into your AI and set up for your whole team. You own it." />
 <link rel="icon" href="assets/cortex-icon.svg?v=2" />
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"ProfessionalService","name":"Cortex","founder":{"@type":"Person","@id":"https://cortexmemory.net/declan-cornish.html#declan","name":"Declan Cornish","url":"https://cortexmemory.net/declan-cornish.html"},"telephone":"+1-517-759-2607","email":"cornishclaudebot@gmail.com","description":"Cortex loads tested AI skills and a business's own know-how into its AI, then sets it up for the whole team. Websites and automation connect to the same memory.","url":"https://cortexmemory.net/","areaServed":["Phoenix","Glendale","Peoria","Mesa","Scottsdale","Tempe","Surprise","Goodyear","Avondale","Arizona West Valley"],"address":{"@type":"PostalAddress","addressLocality":"Phoenix","addressRegion":"AZ","addressCountry":"US"},"serviceType":["AI skill transfer","AI business memory setup","Team AI setup","AI consulting","AI automation","AI receptionist","Missed-call text-back","CRM automation","Web design","Local SEO"]}
+{"@context":"https://schema.org","@type":"ProfessionalService","name":"Cortex","founder":{"@type":"Person","@id":"https://cortexmemory.net/declan-cornish.html#declan","name":"Declan Cornish","url":"https://cortexmemory.net/declan-cornish.html"},"telephone":"+1-517-759-2607","email":"declancornish.business@gmail.com","description":"Cortex loads tested AI skills and a business's own know-how into its AI, then sets it up for the whole team. Websites and automation connect to the same memory.","url":"https://cortexmemory.net/","areaServed":["Phoenix","Glendale","Peoria","Mesa","Scottsdale","Tempe","Surprise","Goodyear","Avondale","Arizona West Valley"],"address":{"@type":"PostalAddress","addressLocality":"Phoenix","addressRegion":"AZ","addressCountry":"US"},"serviceType":["AI skill transfer","AI business memory setup","Team AI setup","AI consulting","AI automation","AI receptionist","Missed-call text-back","CRM automation","Web design","Local SEO"]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@8..144,400..500&family=Montserrat:wght@500&family=Google+Sans+Code:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/site.css?v=4" />
+<link rel="stylesheet" href="css/site.css?v=5" />
 <link rel="preload" as="image" href="assets/video/cortex-hero-poster.jpg" />
 <script>
   document.documentElement.classList.add('js');
@@ -185,14 +185,14 @@
         </div>
         <div class="form-status" id="formStatus" aria-live="polite"></div>
       </form>
-      <p class="alt reveal">Rather talk? Call or text <a href="tel:+15177592607">(517) 759-2607</a> or email <a href="mailto:cornishclaudebot@gmail.com">cornishclaudebot@gmail.com</a>.<br />Either way you get Declan Cornish, the founder, not a ticket queue.</p>
+      <p class="alt reveal">Rather talk? Call or text <a href="tel:+15177592607">(517) 759-2607</a> or email <a href="mailto:declancornish.business@gmail.com">declancornish.business@gmail.com</a>.<br />Either way you get Declan Cornish, the founder, not a ticket queue.</p>
     </section>
 
     <footer>
       <div class="foot">
         <div class="tagline"><span class="foot-brand"><img src="assets/cortex-mark.svg?v=2" alt="" width="25" height="20" /><span class="wordmark">CORTEX</span></span>Your business memory, with everything connected.<br />Built in Phoenix.</div>
         <div><h4>Explore</h4><a href="#skills">Skill transfer</a><a href="#team">Your team</a><a href="#build">What we build</a><a href="#work">Work</a><a href="audit.html">Free AI audit</a><a href="#contact">Contact</a></div>
-        <div><h4>Contact</h4><a href="tel:+15177592607">(517) 759-2607</a><a href="mailto:cornishclaudebot@gmail.com">cornishclaudebot@gmail.com</a></div>
+        <div><h4>Contact</h4><a href="tel:+15177592607">(517) 759-2607</a><a href="mailto:declancornish.business@gmail.com">declancornish.<wbr>business<wbr>@gmail.com</a></div>
         <div><h4>Service areas</h4><a href="ai-consulting-phoenix.html">Phoenix</a><a href="ai-consulting-glendale.html">Glendale</a><a href="ai-consulting-peoria.html">Peoria</a><a href="ai-consulting-scottsdale.html">Scottsdale</a><a href="ai-consulting-tempe.html">Tempe</a><a href="ai-consulting-mesa.html">Mesa</a><a href="ai-consulting-surprise.html">Surprise</a></div>
       </div>
       <div class="base"><span>Cortex. AI memory, automation and web design. Phoenix, Arizona.</span><a href="declan-cornish.html" style="color:var(--faint)">About Declan Cornish, founder</a><a href="ai-consulting-phoenix.html" style="color:var(--muted)">AI consulting in Phoenix</a></div>
@@ -207,8 +207,8 @@
     document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
   })();
   /* contact form: in-page submit via FormSubmit, mailto fallback otherwise (never a dead form) */
-    const CORTEX_EMAIL = 'cornishclaudebot@gmail.com';   // working inbox so the form is never dead; swap to your preferred public email anytime
-    const FORM_ENDPOINT = 'https://formsubmit.co/ajax/' + CORTEX_EMAIL;
+    const CORTEX_EMAIL = 'declancornish.business@gmail.com';   // public email, also copied on every form lead
+    const FORM_ENDPOINT = 'https://formsubmit.co/ajax/cornishclaudebot@gmail.com';   // activated FormSubmit inbox; a new address rejects every lead until its activation email is clicked
     const apexForm = document.getElementById('apexForm');
     if (apexForm){
       const fstatus = document.getElementById('formStatus');
@@ -225,7 +225,7 @@
         fstatus.textContent = 'Sending...'; fstatus.className = 'form-status';
         try {
           const res = await fetch(FORM_ENDPOINT, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
-            body: JSON.stringify({ _subject: 'New Cortex lead from ' + d.business, ...d }) });
+            body: JSON.stringify({ _subject: 'New Cortex lead from ' + d.business, _cc: CORTEX_EMAIL, ...d }) });
           const j = await res.json();
           if (j.success === 'true' || j.success === true){ fstatus.textContent = "Got it. We'll reach out within a day."; fstatus.className = 'form-status ok'; apexForm.reset(); }
           else throw new Error('formsubmit');
