@@ -168,3 +168,12 @@ h2.question {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
+
+/* ---------- contact step ---------- */
+.field { display: block; }
+.field span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 7px; }
+.field .email-input { padding: 14px 16px; }
+.consent { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 2px 0 18px; }
+.consent a { color: var(--text); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+form .email-error { margin: 0 0 12px; }

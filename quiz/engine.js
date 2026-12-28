@@ -29,7 +29,7 @@
     l.rel = 'stylesheet'; l.href = t.googleFonts;
     document.head.appendChild(l);
   }
-  document.title = `${cfg.name} — 60-Second Quiz`;
+  document.title = `${cfg.name}: 60 Second Quiz`;
 
   /* ---------- session + variant assignment ---------- */
   const sidKey = `qe_sid_${brand}`;
@@ -67,6 +67,18 @@
     }
   }
 
+  /* Meta pixel (js/track.js). Never pass answers or contact details here. */
+  function track(name) {
+    if (window.cortexTrack) window.cortexTrack(name, { content_name: 'quiz' });
+  }
+
+  /* Which ad sent them, so every lead traces back to a campaign. */
+  const source = {};
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => {
+    const v = params.get(k);
+    if (v) source[k] = v.slice(0, 120);
+  });
+
   /* ---------- state ---------- */
   const questions = cfg.questions;
   const total = questions.length;
@@ -100,7 +112,7 @@
   }
 
   function landing() {
-    log('view', { step: 0 });
+    log('view', { step: 0, source });
     const node = el(`<div>
       <div class="kicker">${cfg.landing.kicker || ''}</div>
       <h1 class="headline">${cfg.landing.headline}</h1>
@@ -109,6 +121,7 @@
     </div>`);
     node.querySelector('#start').addEventListener('click', () => {
       log('start');
+      track('QuizStart');
       step = 0;
       renderStep();
     });
@@ -120,6 +133,7 @@
     log('step_view', { step: step + 1, qid: q.id, variant: v.id });
 
     if (v.type === 'email') return renderEmail(q, v);
+    if (v.type === 'contact') return renderContact(q, v);
 
     const node = el(`<div>
       ${progressHTML(step + 1)}
@@ -161,6 +175,86 @@
     show(node);
   }
 
+  /* Name, business, email, optional phone. Saves the lead AND emails it to a person. */
+  function renderContact(q, v) {
+    const node = el(`<div>
+      ${progressHTML(step + 1)}
+      <h2 class="question">${v.text}</h2>
+      <form novalidate>
+        ${v.fields.map(f => `<label class="field"><span>${f.label}</span>
+          <input class="email-input" name="${f.name}" type="${f.type}" autocomplete="${f.autocomplete}" maxlength="160"${f.required ? ' required' : ''}></label>`).join('')}
+        <p class="consent">${v.consent || ''}</p>
+        <div class="email-error" role="alert"></div>
+        <button class="btn" type="submit">${v.button || 'Continue'}</button>
+      </form>
+    </div>`);
+    const form = node.querySelector('form');
+    const err = node.querySelector('.email-error');
+    const btn = node.querySelector('.btn');
+    const fail = (msg, name) => {
+      err.textContent = msg; err.style.display = 'block';
+      if (name) form.elements[name].focus();
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (btn.disabled) return;
+      err.style.display = 'none';
+      const d = {};
+      v.fields.forEach(f => { d[f.name] = form.elements[f.name].value.trim(); });
+      const missing = v.fields.find(f => f.required && !d[f.name]);
+      if (missing) return fail(`Please add your ${missing.label.toLowerCase()}.`, missing.name);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return fail('That email does not look right.', 'email');
+      if (d.phone && d.phone.replace(/\D/g, '').length < 10) return fail('That phone number looks too short.', 'phone');
+
+      btn.disabled = true;
+      btn.textContent = 'Sending';
+      const [saved, mailed] = await Promise.all([saveLead(d), mailLead(d)]);
+      if (!saved && !mailed) {
+        btn.disabled = false;
+        btn.textContent = v.button || 'Continue';
+        return fail(`That did not send. Try again, or email ${cfg.notify.contact}.`);
+      }
+      log('answer', { step: step + 1, qid: q.id, variant: v.id, option: 'contact_submitted' });
+      track('Lead');
+      next();
+    });
+    show(node);
+  }
+
+  function timed(url, opts) {
+    const c = new AbortController();
+    const timer = setTimeout(() => c.abort(), 10000);
+    return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(timer));
+  }
+
+  async function saveLead(d) {
+    try {
+      const res = await timed(endpoint, { method: 'POST', body: JSON.stringify({
+        ts: new Date().toISOString(), brand, sid, event: 'lead', ...d, answers, intent, source }) });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  async function mailLead(d) {
+    if (!cfg.notify) return false;
+    const plain = {};
+    assigned.forEach(({ q, v }) => {
+      const o = (v.options || []).find(x => x.id === answers[q.id]);
+      if (o) plain[v.text] = o.label;
+    });
+    try {
+      const res = await timed(cfg.notify.url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: `New Cortex quiz lead from ${d.business}`, _cc: cfg.notify.cc,
+          ...d, phone: d.phone || 'Not given', ...plain,
+          fit: intent >= cfg.branch.minIntent ? 'Strong, was offered the call' : 'Early, was promised an email', ...source }) });
+      const j = await res.json();
+      return j.success === 'true' || j.success === true;
+    } catch (e) { return false; }
+  }
+
   function next() {
     step++;
     if (step < total) return renderStep();
@@ -171,6 +265,7 @@
     const high = intent >= (cfg.branch.minIntent || 999);
     const r = high ? cfg.branch.high : cfg.branch.default;
     log('complete', { intent, branch: high ? 'high' : 'default' });
+    track('QuizComplete');
     const node = el(`<div>
       <h2 class="result-title">${r.title}</h2>
       <p class="result-body">${r.body}</p>

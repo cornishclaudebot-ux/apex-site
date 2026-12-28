@@ -31,6 +31,8 @@
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('still');
 </script>
 <noscript><style>.captions{position:static!important;height:auto!important}.cap{position:static!important;opacity:1!important;visibility:visible!important}.js .reveal{opacity:1!important;transform:none!important}</style></noscript>
+<script defer src="https://site-stats-dartyforlife.vercel.app/script.js" data-website-id="9fe600e1-1282-4413-8772-a498ad42ecec" data-domains="cortexmemory.net,www.cortexmemory.net,apexaz.ai,www.apexaz.ai"></script>
+<script defer src="js/track.js?v=1"></script>
 </head>
 <body>
 <header class="nav">
@@ -195,7 +197,7 @@
         <div><h4>Contact</h4><a href="tel:+15177592607">(517) 759-2607</a><a href="mailto:declancornish.business@gmail.com">declancornish.<wbr>business<wbr>@gmail.com</a></div>
         <div><h4>Service areas</h4><a href="ai-consulting-phoenix.html">Phoenix</a><a href="ai-consulting-glendale.html">Glendale</a><a href="ai-consulting-peoria.html">Peoria</a><a href="ai-consulting-scottsdale.html">Scottsdale</a><a href="ai-consulting-tempe.html">Tempe</a><a href="ai-consulting-mesa.html">Mesa</a><a href="ai-consulting-surprise.html">Surprise</a></div>
       </div>
-      <div class="base"><span>Cortex. AI memory, automation and web design. Phoenix, Arizona.</span><a href="declan-cornish.html" style="color:var(--faint)">About Declan Cornish, founder</a><a href="ai-consulting-phoenix.html" style="color:var(--muted)">AI consulting in Phoenix</a></div>
+      <div class="base"><span>Cortex. AI memory, automation and web design. Phoenix, Arizona.</span><a href="declan-cornish.html" style="color:var(--faint)">About Declan Cornish, founder</a><a href="ai-consulting-phoenix.html" style="color:var(--muted)">AI consulting in Phoenix</a><a href="privacy.html" style="color:var(--muted)">Privacy</a></div>
     </footer>
   </div>
 </main>
@@ -227,7 +229,7 @@
           const res = await fetch(FORM_ENDPOINT, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
             body: JSON.stringify({ _subject: 'New Cortex lead from ' + d.business, _cc: CORTEX_EMAIL, ...d }) });
           const j = await res.json();
-          if (j.success === 'true' || j.success === true){ fstatus.textContent = "Got it. We'll reach out within a day."; fstatus.className = 'form-status ok'; apexForm.reset(); }
+          if (j.success === 'true' || j.success === true){ fstatus.textContent = "Got it. We'll reach out within a day."; fstatus.className = 'form-status ok'; apexForm.reset(); if (window.cortexTrack) cortexTrack('Lead', { content_name: 'contact_form' }); }
           else throw new Error('formsubmit');
         } catch (err){ openMail(d); }
       });

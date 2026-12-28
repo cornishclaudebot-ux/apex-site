@@ -1,6 +1,6 @@
 {
   "brand": "apex",
-  "name": "Cortex AI",
+  "name": "Cortex",
   "theme": {
     "bg": "#101116",
     "card": "#1a1c23",
@@ -16,7 +16,7 @@
   "landing": {
     "kicker": "CORTEX",
     "headline": "Find out what AI could take off your plate.",
-    "promise": "Five questions. Sixty seconds. A straight answer on what to automate first and what it is worth.",
+    "promise": "Four quick questions. Sixty seconds. Then we tell you which job we would hand to AI first.",
     "cta": "Start the quiz"
   },
   "questions": [
@@ -117,68 +117,6 @@
       ]
     },
     {
-      "id": "budget",
-      "experiment": true,
-      "variants": [
-        {
-          "id": "a",
-          "active": true,
-          "text": "If it paid for itself, what monthly range feels right?",
-          "type": "choice",
-          "options": [
-            {
-              "id": "u500",
-              "label": "Under $500",
-              "intent": 0
-            },
-            {
-              "id": "m1500",
-              "label": "$500 to $1,500",
-              "intent": 1
-            },
-            {
-              "id": "m5000",
-              "label": "$1,500 to $5,000",
-              "intent": 3
-            },
-            {
-              "id": "math",
-              "label": "Not sure. Show me the math",
-              "intent": 2
-            }
-          ]
-        },
-        {
-          "id": "b",
-          "active": true,
-          "text": "What is an hour of your time worth back?",
-          "type": "choice",
-          "options": [
-            {
-              "id": "u500",
-              "label": "We keep costs near zero",
-              "intent": 0
-            },
-            {
-              "id": "m1500",
-              "label": "Worth a few hundred a month",
-              "intent": 1
-            },
-            {
-              "id": "m5000",
-              "label": "Worth thousands if it actually works",
-              "intent": 3
-            },
-            {
-              "id": "math",
-              "label": "Depends. Prove the ROI",
-              "intent": 2
-            }
-          ]
-        }
-      ]
-    },
-    {
       "id": "timeline",
       "experiment": false,
       "variants": [
@@ -208,34 +146,70 @@
       ]
     },
     {
-      "id": "email",
+      "id": "contact",
       "experiment": false,
+      "locked": true,
       "variants": [
         {
           "id": "a",
           "active": true,
-          "text": "Where should we send your free AI audit?",
-          "type": "email",
-          "placeholder": "you@business.com",
-          "button": "Get my audit"
+          "type": "contact",
+          "text": "Where should we send your answer?",
+          "fields": [
+            {
+              "name": "name",
+              "label": "First name",
+              "type": "text",
+              "autocomplete": "given-name",
+              "required": true
+            },
+            {
+              "name": "business",
+              "label": "Business name",
+              "type": "text",
+              "autocomplete": "organization",
+              "required": true
+            },
+            {
+              "name": "email",
+              "label": "Email",
+              "type": "email",
+              "autocomplete": "email",
+              "required": true
+            },
+            {
+              "name": "phone",
+              "label": "Phone (optional)",
+              "type": "tel",
+              "autocomplete": "tel",
+              "required": false
+            }
+          ],
+          "consent": "Add your number and you agree that Cortex can call you about your answers. No automated calls or texts. <a href=\"../privacy.html\">Privacy</a>",
+          "button": "Send my answers"
         }
       ]
     }
   ],
   "branch": {
-    "minIntent": 8,
+    "minIntent": 7,
     "high": {
-      "title": "You are leaving real money on the table.",
-      "body": "Based on your answers, there are hours every week that automation takes back. Grab 15 minutes and we will map exactly which ones, no pitch, just the plan.",
-      "cta": "Book a 15-minute fit call",
+      "title": "You look like a good fit.",
+      "body": "We have your answers. Pick a time for a 15 minute call with Declan and go through which job to hand off first.",
+      "cta": "Book a 15 minute call",
       "url": "https://calendly.com/apexaz"
     },
     "default": {
-      "title": "Your free AI audit is on the way.",
-      "body": "We will look at your answers and send a short, honest read on what is worth automating and what is not. No spam, no drip sequence.",
+      "title": "Got it. We have your answers.",
+      "body": "We will read them and email you which job we would hand to AI first.",
       "cta": "See how Cortex works",
-      "url": "https://cornishclaudebot-ux.github.io/apex-site/"
+      "url": "https://cortexmemory.net/"
     }
   },
-  "endpoint": "https://social-command-center-lemon.vercel.app/api/public/quiz"
+  "endpoint": "https://social-command-center-lemon.vercel.app/api/public/quiz",
+  "notify": {
+    "url": "https://formsubmit.co/ajax/cornishclaudebot@gmail.com",
+    "cc": "aiden+apexlead@dartyforlife.com,declancornish.business@gmail.com",
+    "contact": "declancornish.business@gmail.com"
+  }
 }
