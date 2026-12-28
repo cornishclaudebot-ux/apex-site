@@ -207,9 +207,5 @@
     }
   },
   "endpoint": "https://social-command-center-lemon.vercel.app/api/public/quiz",
-  "notify": {
-    "url": "https://formsubmit.co/ajax/cornishclaudebot@gmail.com",
-    "cc": "aiden+apexlead@dartyforlife.com,declancornish.business@gmail.com",
-    "contact": "declancornish.business@gmail.com"
-  }
+  "contact": "declancornish.business@gmail.com"
 }

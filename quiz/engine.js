@@ -209,11 +209,10 @@
 
       btn.disabled = true;
       btn.textContent = 'Sending';
-      const [saved, mailed] = await Promise.all([saveLead(d), mailLead(d)]);
-      if (!saved && !mailed) {
+      if (!(await sendLead(d))) {
         btn.disabled = false;
         btn.textContent = v.button || 'Continue';
-        return fail(`That did not send. Try again, or email ${cfg.notify.contact}.`);
+        return fail(`That did not send. Try again, or email ${cfg.contact}.`);
       }
       log('answer', { step: step + 1, qid: q.id, variant: v.id, option: 'contact_submitted' });
       track('Lead');
@@ -222,37 +221,14 @@
     show(node);
   }
 
-  function timed(url, opts) {
-    const c = new AbortController();
-    const timer = setTimeout(() => c.abort(), 10000);
-    return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(timer));
-  }
-
-  async function saveLead(d) {
-    try {
-      const res = await timed(endpoint, { method: 'POST', body: JSON.stringify({
-        ts: new Date().toISOString(), brand, sid, event: 'lead', ...d, answers, intent, source }) });
-      return res.ok;
-    } catch (e) { return false; }
-  }
-
-  async function mailLead(d) {
-    if (!cfg.notify) return false;
-    const plain = {};
+  function sendLead(d) {
+    const summary = {};
     assigned.forEach(({ q, v }) => {
       const o = (v.options || []).find(x => x.id === answers[q.id]);
-      if (o) plain[v.text] = o.label;
+      if (o) summary[v.text] = o.label;
     });
-    try {
-      const res = await timed(cfg.notify.url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          _subject: `New Cortex quiz lead from ${d.business}`, _cc: cfg.notify.cc,
-          ...d, phone: d.phone || 'Not given', ...plain,
-          fit: intent >= cfg.branch.minIntent ? 'Strong, was offered the call' : 'Early, was promised an email', ...source }) });
-      const j = await res.json();
-      return j.success === 'true' || j.success === true;
-    } catch (e) { return false; }
+    summary.Fit = intent >= cfg.branch.minIntent ? 'Strong, was offered the call' : 'Early, was promised an email';
+    return window.cortexLead('quiz', d, { sid, brand, answers, intent, source, summary });
   }
 
   function next() {
